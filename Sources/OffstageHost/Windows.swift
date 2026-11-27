@@ -22,6 +22,8 @@ final class Windows {
         }
     }
 
+    var hasManagedWindows: Bool { !originals.isEmpty }
+
     func list() -> [WindowInfo] {
         let raw = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                             kCGNullWindowID) as? [[String: Any]] ?? []
@@ -46,6 +48,41 @@ final class Windows {
         }
     }
 
+    func isManaged(_ window: WindowInfo) -> Bool { originals[window.id]?.pid == window.pid }
+
+    func exists(_ window: WindowInfo) -> Bool {
+        guard NSRunningApplication(processIdentifier: window.pid) != nil else { return false }
+        // A minimized window is absent from the on-screen list but stays in AX.
+        do { return try findElement(id: window.id, pid: window.pid) != nil }
+        catch { return true }
+    }
+
+    func checkOperationTarget(_ id: UInt32, on display: DisplayInfo) throws {
+        guard let window = list().first(where: { $0.id == id }) else {
+            throw OffstageError("window_missing", "目标窗口 \(id) 已关闭或不可见。")
+        }
+        guard isManaged(window) else {
+            throw OffstageError("window_unmanaged", "请先用 offstage 将目标窗口 \(id) 搬入虚拟屏。")
+        }
+        let element = try element(id: id, pid: window.pid)
+        let current = try frame(of: element)
+        guard display.frame.insetBy(dx: -1, dy: -1).contains(current) else {
+            throw OffstageError("window_outside_display", "目标窗口 \(id) 已离开虚拟屏。")
+        }
+        let children = copy(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+        let hasSheet = children.contains { copy($0, kAXRoleAttribute) as? String == kAXSheetRole }
+        let focused = copy(AXUIElementCreateApplication(window.pid), kAXFocusedWindowAttribute)
+        var hasModal = false
+        if let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() {
+            let dialog = focused as! AXUIElement
+            hasModal = copy(dialog, kAXModalAttribute) as? Bool == true
+                || copy(dialog, kAXRoleAttribute) as? String == kAXSheetRole
+        }
+        guard !hasSheet, !hasModal else {
+            throw OffstageError("window_blocked", "应用有阻塞的弹窗或工作表，请由用户接手处理。")
+        }
+    }
+
     func focused() throws -> WindowInfo {
         try requireAccessibility()
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
@@ -60,7 +97,12 @@ final class Windows {
     func place(_ window: WindowInfo, on display: DisplayInfo) throws -> WindowInfo {
         let element = try element(id: window.id, pid: window.pid)
         let current = try frame(of: element)
-        if display.frame.contains(current) { return windowInfo(window, frame: current, display: display.id, element: element) }
+        if display.frame.contains(current) {
+            guard isManaged(window) else {
+                throw OffstageError("window_unmanaged", "窗口 \(window.id) 已在虚拟屏上，缺少可用于取回的原位置。")
+            }
+            return windowInfo(window, frame: current, display: display.id, element: element)
+        }
         if originals[window.id]?.pid != window.pid {
             originals[window.id] = Original(id: window.id, pid: window.pid, frame: current, display: window.displayID)
             try persist()
@@ -91,8 +133,16 @@ final class Windows {
             throw OffstageError("window_unmanaged", "窗口 \(id) 没有可取回的原位置。")
         }
         try requireAccessibility()
-        guard let running = NSRunningApplication(processIdentifier: original.pid), !running.isTerminated,
-              let element = try findElement(id: id, pid: original.pid) else {
+        guard let running = NSRunningApplication(processIdentifier: original.pid), !running.isTerminated else {
+            try forget(id)
+            return nil
+        }
+        guard let element = try findElement(id: id, pid: original.pid) else {
+            if let descriptions = CGWindowListCreateDescriptionFromArray([NSNumber(value: id)] as CFArray)
+                as? [[String: Any]],
+               descriptions.contains(where: { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == original.pid }) {
+                throw OffstageError("window_unavailable", "窗口 \(id) 仍打开，暂时不在应用可操作的窗口列表中。")
+            }
             try forget(id)
             return nil
         }
@@ -100,7 +150,9 @@ final class Windows {
         let current = try frame(of: element)
         let physical = Displays.ids().filter { $0 != virtualID && CGDisplayIsActive($0) != 0 }
         let home = original.display.flatMap { physical.contains($0) ? $0 : nil }
-        let targetID = home ?? CGMainDisplayID()
+        guard let targetID = home ?? physical.first(where: { CGDisplayIsMain($0) != 0 }) ?? physical.first else {
+            throw OffstageError("physical_display_missing", "没有可用于取回窗口的物理屏。")
+        }
         let available = CGDisplayBounds(targetID)
         let target: CGRect
         if home != nil, available.contains(original.frame) {
@@ -120,7 +172,17 @@ final class Windows {
     }
 
     func restoreAll(avoiding virtualID: UInt32?) throws -> [WindowInfo] {
-        try originals.keys.sorted().compactMap { try release($0, avoiding: virtualID) }
+        var restored: [WindowInfo] = []
+        var firstError: (any Error)?
+        for id in originals.keys.sorted() {
+            do {
+                if let window = try release(id, avoiding: virtualID) { restored.append(window) }
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+        if let firstError { throw firstError }
+        return restored
     }
 
     private func forget(_ id: UInt32) throws {

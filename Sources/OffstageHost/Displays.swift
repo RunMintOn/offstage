@@ -9,8 +9,10 @@ final class Displays {
     private var lastAttempt: Date?
     private var creating = false
 
+    var id: CGDirectDisplayID? { owned?.displayID }
+
     var info: DisplayInfo? {
-        guard let id = owned?.displayID, CGDisplayIsActive(id) != 0,
+        guard let id, CGDisplayIsActive(id) != 0,
               CGDisplayIsInMirrorSet(id) == 0 else { return nil }
         return Self.info(id)
     }

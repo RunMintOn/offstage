@@ -12,6 +12,8 @@ struct CLI {
             offstage wait APP [--timeout SECONDS]
             offstage place APP | place --window ID
             offstage release --window ID
+            offstage handoff begin|take|resume --window ID
+            offstage handoff end --window ID --operation TOKEN
             offstage screenshot [--window ID] -o FILE
             offstage record start | record stop | recordings
             offstage mark "关键步骤"
@@ -32,7 +34,15 @@ struct CLI {
 
     static func parse(_ arguments: [String]) throws -> Request {
         let invalid = OffstageError("usage", "参数无效。运行 offstage --help 查看用法。")
+        let handoff: [String: Request.Command] = [
+            "begin": .handoffBegin, "end": .handoffEnd, "take": .handoffTake, "resume": .handoffResume,
+        ]
+        let command: Request.Command
+        var tokens = arguments.dropFirst()
         switch arguments[0] {
+        case "handoff":
+            guard let action = tokens.popFirst(), let target = handoff[action] else { throw invalid }
+            command = target
         case "record":
             if arguments == ["record", "start"] { return Request(.recordStart) }
             if arguments == ["record", "stop"] { return Request(.recordStop) }
@@ -43,19 +53,25 @@ struct CLI {
             var request = Request(.mark)
             request.summary = summary
             return request
-        default: break
+        default:
+            guard let target = Request.Command(rawValue: arguments[0]),
+                  target != .recordStart, target != .recordStop, !handoff.values.contains(target)
+            else { throw invalid }
+            command = target
         }
-        guard let command = Request.Command(rawValue: arguments[0]),
-              command != .recordStart, command != .recordStop else { throw invalid }
         var request = Request(command)
-        var tokens = arguments.dropFirst()
+        let needsWindow = command == .release || handoff.values.contains(command)
         while let argument = tokens.popFirst() {
             switch argument {
-            case "--window" where [.place, .release, .screenshot].contains(command):
+            case "--window" where needsWindow || command == .place || command == .screenshot:
                 guard request.window == nil, let value = tokens.popFirst(), let id = UInt32(value) else {
                     throw invalid
                 }
                 request.window = id
+            case "--operation" where command == .handoffEnd:
+                guard request.operation == nil, let value = tokens.popFirst(),
+                      let operation = UUID(uuidString: value) else { throw invalid }
+                request.operation = operation
             case "--timeout" where command == .wait:
                 guard let value = tokens.popFirst(), let seconds = Double(value), seconds > 0, seconds <= 120 else {
                     throw invalid
@@ -71,10 +87,11 @@ struct CLI {
                 request.app = argument
             }
         }
+        if needsWindow && request.window == nil { throw invalid }
         switch command {
         case .place where (request.window == nil) == (request.app == nil),
              .wait where request.app == nil,
-             .release where request.window == nil,
+             .handoffEnd where request.operation == nil,
              .screenshot where request.path == nil:
             throw invalid
         default:

@@ -16,6 +16,7 @@ public struct Request: Codable, Sendable {
     public enum Command: String, Codable, Sendable {
         case status, permissions, enable, disable, rebuild, windows, wait, place, release, screenshot
         case recordStart, recordStop, recordings, mark, workbench
+        case handoffBegin, handoffEnd, handoffTake, handoffResume
     }
 
     public let command: Command
@@ -24,8 +25,20 @@ public struct Request: Codable, Sendable {
     public var path: String?
     public var timeout: Double?
     public var summary: String?
+    public var operation: UUID?
 
     public init(_ command: Command) { self.command = command }
+}
+
+public struct WindowHandoff: Codable, Sendable {
+    public enum State: String, Codable, Sendable { case operating, waiting, taken }
+    public let window: UInt32
+    public let state: State
+
+    public init(window: UInt32, state: State) {
+        self.window = window
+        self.state = state
+    }
 }
 
 public struct DisplayInfo: Codable, Sendable {
@@ -117,6 +130,9 @@ public struct Reply: Codable, Sendable {
     public var recordings: [RecordingInfo]?
     public var step: Step?
     public var url: URL?
+    public var handoffs: [WindowHandoff]?
+    public var operation: UUID?
+    public var handoffRevision: UUID?
 
     public init(error: OffstageError? = nil) {
         self.ok = error == nil

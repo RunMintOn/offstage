@@ -20,5 +20,6 @@ let package = Package(
         .executableTarget(name: "OffstageHost", dependencies: ["OffstageProtocol", "DisplayBridge"],
                           resources: [.copy("Workbench")]),
         .executableTarget(name: "OffstageFixture"),
+        .testTarget(name: "OffstageHostTests", dependencies: ["OffstageHost", "OffstageProtocol"]),
     ]
 )

@@ -26,8 +26,11 @@
 - 移动顺序：先设 `kAXSizeAttribute` 再设 `kAXPositionAttribute`。部分 App 只接受尺寸不接受位置，此时回滚并报 `window_position`。
 - 搬运前把原 frame 和原 display 写入 `windows.json`，搬运后回读确认完全落在目标屏；失败则尝试移回并清理记录。
 - 回读窗口属性时要区分 `AXError.noValue` 和调用失败。把 `.cannotComplete` 之类当成「窗口不存在」会掩盖真实原因。
-- 取回时原显示器可能已拔掉：用 `Displays.containing()` 判断落点，回不到原位置就居中到主屏可见区域。
+- 取回时原显示器可能已拔掉：用 `Displays.containing()` 判断落点，回不到原位置就居中到主屏可见区域。虚拟屏被系统设成主屏时，`CGMainDisplayID()` 会指向虚拟屏，所以落点只能在物理屏里选。
+- `AXUIElementSetAttributeValue` 返回成功后，`CGWindowListCopyWindowInfo` 里的 frame 会晚几十到几百毫秒才更新。脚本立即断言位置会误报失败，需要轮询到目标值，真机验收脚本已这样做。
+- 真机强制结束 offstage 后，窗口仍留在已消失的显示空间，CG 可见窗口和 AX 窗口列表一度都不返回它。重启先重建同一身份的虚拟屏，窗口重新可操作后再用位置记录恢复。若 CG 仍能按 ID 找到窗口且 PID 匹配，保留 AX 暂时读不到的窗口记录。
 - 测试 fixture 的两个 `NSWindow` 默认会合并成 tab，`CGWindowList` 只看到一个窗口 id。`OffstageFixture` 设置 `tabbingMode = .disallowed`。这是搬窗验收第一次只找到一个窗口的原因。
+- `Handoffs` 按窗口保存当前操作凭证、等待取回或已取回状态。结束操作时执行已排队的取回。用户继续后更新 `handoffRevision`，让 Skill 在很快完成的取回与继续之后仍能发现需要重读应用状态。
 
 ## Swift 与包结构
 
@@ -42,15 +45,19 @@
 - `SCRecordingOutput` 需要 macOS 15+。顺序是 `addRecordingOutput` → `startCapture`，停止用 `stopCaptureWithCompletionHandler`。delegate 回调不在主线程，用 `Task { @MainActor }` 回主线程。
 - 录制状态机在 `Recordings`：`starting → recording → finishing → saved`，异常走 `interrupted` 并写 `recording.json`，下次 `recent()` 会把残留的进行中记录标成 `interrupted`。
 - 关键步骤 `offstage mark` 截一张虚拟屏 PNG，带 `videoOffset`（录制中）或仅时间（未录制）。
+- 真机短录像的 `SCRecordingOutput.recordedDuration` 在录制中可能仍为 0。关键步骤从录制启动回调起用单调时钟计时。保存后读取 MP4 的实际时长，将超出媒体结束的时间限制到末尾附近。
 - 网页服务绑 `127.0.0.1` 随机端口，校验 `Host` 头与 `Sec-Fetch-Site`，媒体支持 `Range` 供 `<video>` 拖动，响应带 CSP 和 `nosniff`。
 - 实时预览用 `SCScreenshotManager` 单帧轮询（约 650ms），标签页隐藏时停；并发请求复用同一个 `Task`。
 - 工作台验收用合成 MP4（ffmpeg 生成）+ 无头 Chrome。Playwright 库通过 `playwright-cli` 的真实入口 `createRequire` 复用，不额外装依赖。
+
+## 与 Computer Use 组合
+
+- `cua.getApp` 的 `-10005: timeoutReached` 可能来自同名 bundle ID 的无界面实例，而不是 offstage。offstage 按窗口 ID 和 PID 寻址，不受影响，因此会出现「offstage 搬窗截图正常、Computer Use 超时」。排查步骤见 [与 Computer Use 组合](computer-use-integration.md)。
 
 ## 未验证
 
 以下是推断或尚未跑过的行为，不要当成已验证事实引用：
 
-- 在真实虚拟屏上用 `SCRecordingOutput` 录制的 MP4，以及真机实时预览。目前只验证了合成素材与资源打包。
-- Chrome 与 `37-cua-mcp` 的组合验收：冷启动是否闪现、操作时的焦点与光标、并行打字是否丢字。
+- 虚拟屏上的 Chrome 里用 Computer Use 输入地址栏、提交搜索，以及并行打字是否丢字。实例清理后 `getApp` 已能返回窗口，但 `getAXState` 当时只返回窗口标题行，搜索尚未执行。
 - 指针跨越虚拟屏右边缘、睡眠唤醒、外接屏拔插、在系统设置改虚拟屏分辨率。
-- 登录自启、崩溃后窗口恢复、窗口交接（Agent 暂停与恢复）均未实现。
+- 登录项实际登录、菜单栏悬停预览、从菜单栏完成接手编辑并恢复仍待真机验收。CLI 交接、真实录屏和隔离崩溃恢复已通过。

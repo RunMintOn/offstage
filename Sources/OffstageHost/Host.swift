@@ -6,8 +6,13 @@ final class Host {
     let displays = Displays()
     let windows = Windows()
     let recordings = Recordings()
+    let handoffs = Handoffs()
     private lazy var workbench = Workbench(displays: displays, recordings: recordings)
+    private var stopping = false
+    private var recoveryPending: Bool
     var showPermissions: (() -> Void)?
+
+    init() { recoveryPending = windows.hasManagedWindows }
 
     func handle(_ request: Request) async -> Reply {
         do {
@@ -28,20 +33,28 @@ final class Host {
                 reply.permissions = .current
                 return reply
             case .enable:
-                var reply = Reply()
-                reply.display = try await displays.enable()
-                return reply
+                try requireRunning()
+                return try await enable()
             case .disable, .rebuild:
+                try requireRunning()
                 if request.command == .rebuild { try displays.checkCooldown() }
+                guard !handoffs.operating else {
+                    throw OffstageError("window_busy", "有 Agent 操作尚未结束。操作结束后可停用或重建。")
+                }
+                stopping = true
+                defer { stopping = false }
                 var reply = Reply()
                 reply.recording = try await recordings.stopIfActive()
-                reply.windows = try windows.restoreAll(avoiding: displays.info?.id)
+                reply.windows = try windows.restoreAll(avoiding: displays.id)
                 try displays.disable()
+                handoffs.clear()
+                recoveryPending = false
                 if request.command == .rebuild { reply.display = try await displays.enable() }
                 return reply
             case .windows:
                 var reply = Reply()
-                reply.windows = windows.list()
+                reply.windows = listedWindows()
+                reply.handoffs = handoffs.statuses
                 return reply
             case .wait:
                 let app = try required(request.app)
@@ -58,6 +71,7 @@ final class Host {
                 } while clock.now < deadline
                 throw OffstageError("window_timeout", "等待 \(app) 的窗口超时。")
             case .place:
+                try requireRunning()
                 let display = try activeDisplay()
                 let candidates: [WindowInfo]
                 if let id = request.window {
@@ -71,14 +85,49 @@ final class Host {
                     reply.windows = candidates
                     return reply
                 }
+                let window = candidates[0]
+                try handoffs.requireReady(window.id)
                 var reply = Reply()
-                reply.windows = [try windows.place(candidates[0], on: display)]
+                reply.windows = [try windows.place(window, on: display)]
                 return reply
             case .release:
+                try requireRunning()
+                let id = try required(request.window)
+                try handoffs.requireReady(id)
                 var reply = Reply()
-                let window = try windows.release(required(request.window), avoiding: displays.info?.id)
+                let window = try returnWindow(id)
+                handoffs.forget(id)
                 reply.windows = window.map { [$0] } ?? []
                 return reply
+            case .handoffBegin:
+                try requireRunning()
+                let id = try required(request.window)
+                var reply = Reply()
+                reply.operation = try handoffs.begin(id) {
+                    try windows.checkOperationTarget(id, on: activeDisplay())
+                }
+                reply.handoffRevision = handoffs.revision(for: id)
+                return reply
+            case .handoffEnd:
+                let id = try required(request.window)
+                let window = try handoffs.end(id, token: required(request.operation), release: returnWindow)
+                return handoffReply(id, window: window)
+            case .handoffTake:
+                try requireRunning()
+                let id = try required(request.window)
+                let window = try handoffs.take(id, release: returnWindow)
+                return handoffReply(id, window: window)
+            case .handoffResume:
+                try requireRunning()
+                let id = try required(request.window)
+                let display = try activeDisplay()
+                let window = try handoffs.resume(id) { previous in
+                    guard let current = windows.list().first(where: { $0.id == id && $0.pid == previous.pid }) else {
+                        throw OffstageError("window_missing", "交接的窗口 \(id) 当前不可见。")
+                    }
+                    return try windows.place(current, on: display)
+                }
+                return handoffReply(id, window: window)
             case .screenshot:
                 let display = try activeDisplay()
                 let path = try required(request.path)
@@ -96,6 +145,7 @@ final class Host {
                 reply.path = path
                 return reply
             case .recordStart:
+                try requireRunning()
                 var reply = Reply()
                 reply.recording = try await recordings.start(on: activeDisplay())
                 return reply
@@ -128,6 +178,39 @@ final class Host {
             throw OffstageError("display_inactive", "请先启用 offstage 虚拟显示器。")
         }
         return display
+    }
+
+    private func enable() async throws -> Reply {
+        let display = try await displays.enable()
+        var reply = Reply()
+        reply.display = display
+        if recoveryPending {
+            reply.windows = try windows.restoreAll(avoiding: display.id)
+            recoveryPending = false
+        }
+        return reply
+    }
+
+    func listedWindows() -> [WindowInfo] {
+        let visible = windows.list()
+        handoffs.discardClosed(from: visible, exists: windows.exists)
+        return visible
+    }
+
+    private func returnWindow(_ id: UInt32) throws -> WindowInfo? {
+        try windows.release(id, avoiding: displays.id)
+    }
+
+    private func handoffReply(_ id: UInt32, window: WindowInfo?) -> Reply {
+        var reply = Reply()
+        reply.handoffs = handoffs.status(for: id).map { [$0] } ?? []
+        reply.handoffRevision = handoffs.revision(for: id)
+        reply.windows = window.map { [$0] } ?? []
+        return reply
+    }
+
+    private func requireRunning() throws {
+        guard !stopping else { throw OffstageError("display_busy", "虚拟屏正在停用或重建。") }
     }
 
     private func required<T>(_ argument: T?) throws -> T {

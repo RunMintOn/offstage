@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 
 @main
 @MainActor
@@ -10,7 +11,13 @@ struct Fixture {
         let secondary = makeWindow("offstage fixture · SECONDARY", color: .systemOrange, offset: 130)
         primary.orderFrontRegardless()
         secondary.orderFrontRegardless()
-        withExtendedLifetime([primary, secondary]) { app.run() }
+        signal(SIGUSR1, SIG_IGN)
+        let change = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
+        change.setEventHandler {
+            primary.contentView?.layer?.backgroundColor = NSColor.systemGreen.cgColor
+        }
+        change.resume()
+        withExtendedLifetime((primary, secondary, change)) { app.run() }
     }
 
     private static func makeWindow(_ title: String, color: NSColor, offset: CGFloat) -> NSWindow {

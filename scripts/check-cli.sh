@@ -39,4 +39,10 @@ fi
 jq -e '.error.code == "display_inactive"' "$OFFSTAGE_RUNTIME_DIR/start-recording.json" >/dev/null
 [[ ! -e "$OFFSTAGE_RUNTIME_DIR/recordings" ]]
 
+if "$bin/offstage" handoff begin --window 31 >"$OFFSTAGE_RUNTIME_DIR/handoff.json"; then
+  echo 'handoff accepted an operation without an active virtual display' >&2
+  exit 1
+fi
+jq -e '.error.code == "display_inactive"' "$OFFSTAGE_RUNTIME_DIR/handoff.json" >/dev/null
+
 printf 'CLI checks passed. Artifacts: %s\n' "$OFFSTAGE_RUNTIME_DIR"

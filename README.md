@@ -19,6 +19,12 @@ offstage status
 
 首次正常打开 App 并完成授权后，点「启用 offstage」开始使用。用 `--inactive` 打开时可通过 `offstage enable` 启用。用 `offstage windows` 看窗口 ID，用 `offstage place --window ID` 搬入，用 `offstage screenshot -o /tmp/offstage.png` 截取虚拟屏，用 `offstage release --window ID` 取回。`offstage disable` 先取回受管理的窗口再停用虚拟屏。
 
+悬停 offstage 菜单栏图标可看实时缩略图。菜单里的「登录时启动」可以让 macOS 在下次登录时打开 offstage 并准备虚拟屏。
+
+## 将窗口交给 Agent
+
+从菜单栏「送出当前窗口」，把已有内容的窗口交给 Agent。「取回窗口」会等待该窗口上已登记的操作结束，随后将窗口搬回物理屏。用完后，从「继续 Agent 操作」选回该窗口。Agent 会重新读取窗口状态后再操作。通过命令行可用 `offstage handoff take --window ID` 和 `offstage handoff resume --window ID` 做相同的交接。
+
 ## 录屏与关键步骤
 
 可以从菜单栏开始、停止录屏，或用 `offstage record start` 和 `offstage record stop`。录屏采集虚拟屏画面，停止后 CLI 返回本机 MP4 路径。用 `offstage mark "保存后出现提示"` 留下截图和时间。录制期间的步骤会写入当前录屏记录，并带上视频时间。`offstage recordings` 列出最近的录屏及其步骤。
@@ -38,7 +44,7 @@ bash scripts/check-workbench.sh
 
 如果安装版正在运行且虚拟屏已启用，可用 `bash scripts/dogfood.sh --reuse-display` 直接验证搬窗和截图。现有虚拟屏会继续运行。
 
-设置 `OFFSTAGE_DOGFOOD_RECORD=1` 可同时验证 MP4 能解封装、只有视频轨道，以及关键步骤的时间落在视频时长内。该检查使用 `ffprobe`。
+设置 `OFFSTAGE_DOGFOOD_HANDOFF=1` 验证交接。设置 `OFFSTAGE_DOGFOOD_RECORD=1` 验证网页实时预览、真实 MP4 和关键步骤跳转。支持用 `--crash-recovery` 在隔离实例测试进程异常退出和恢复。[真机验收步骤](docs/desktop-acceptance.md)包括 Chrome 并行输入、录屏、菜单栏和显示器生命周期。
 
 `check-workbench.sh` 用测试录像和无头 Chrome 验证回放、按步骤跳转和窄屏布局。它需要 `ffmpeg`，以及本机的 Playwright 或已安装的 `playwright-cli`。
 

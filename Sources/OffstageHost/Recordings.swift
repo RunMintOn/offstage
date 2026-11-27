@@ -11,7 +11,7 @@ final class Recordings {
 
     var active: RecordingInfo? {
         guard var info = current else { return nil }
-        info.duration = capture?.duration ?? 0
+        if info.state == .recording { info.duration = capture?.elapsed ?? 0 }
         return info
     }
 
@@ -59,8 +59,10 @@ final class Recordings {
         current = info
         do {
             try await driver.stop()
+            let duration = try await AVURLAsset(url: URL(filePath: info.path)).load(.duration)
+            info.duration = duration.seconds
             if let steps = current?.steps { info.steps = steps }
-            info.duration = max(info.duration, driver.duration)
+            info.steps = info.steps.map { clamped($0, to: info.duration) }
             info.state = .saved
             try persist(info)
             capture = nil
@@ -99,21 +101,23 @@ final class Recordings {
     }
 
     func mark(_ summary: String, display: DisplayInfo) async throws -> Step {
-        let time = Date()
-        let recording = active.flatMap { $0.state == .recording ? $0 : nil }
+        let recording = current.flatMap { $0.state == .recording ? $0 : nil }
+        let driver = recording == nil ? nil : capture
         let id = UUID().uuidString
         let directory = recording.map { folder($0.id) } ?? root.appending(path: "steps")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
         let path = directory.appending(path: "\(id).png").path
-        try await Capture.screenshot(display: display, window: nil, path: path)
-        let step = Step(summary: summary, time: time, imagePath: path, videoOffset: recording?.duration)
+        let image = try await Capture.image(display: display, maxWidth: display.width)
+        var step = Step(summary: summary, time: Date(), imagePath: path, videoOffset: driver?.elapsed)
+        try Capture.encode(image, as: .png).write(to: URL(filePath: path), options: .atomic)
         if let recording {
             if var info = current, info.id == recording.id {
                 info.steps.append(step)
                 try persist(info)
                 current = info
             } else if var info = recent().first(where: { $0.id == recording.id }) {
+                if info.state == .saved { step = clamped(step, to: info.duration) }
                 info.steps.append(step)
                 try persist(info)
             }
@@ -127,6 +131,12 @@ final class Recordings {
 
     private func persist(_ info: RecordingInfo) throws {
         try JSONEncoder().encode(info).write(to: folder(info.id).appending(path: "recording.json"), options: .atomic)
+    }
+
+    private func clamped(_ step: Step, to duration: Double) -> Step {
+        guard let offset = step.videoOffset, offset >= duration else { return step }
+        return Step(summary: step.summary, time: step.time, imagePath: step.imagePath,
+                    videoOffset: max(0, duration - 1.0 / 30))
     }
 
     private func failed(_ id: UUID, error: String) {
@@ -148,7 +158,7 @@ private final class RecordingCapture: NSObject, SCRecordingOutputDelegate, SCStr
     private let failed: (String) -> Void
     private var startWaiter: CheckedContinuation<Void, any Error>?
     private var finishWaiter: CheckedContinuation<Void, any Error>?
-    private var started = false
+    private var startedAt: ContinuousClock.Instant?
     private var stopping = false
     private var result: Result<Void, any Error>?
 
@@ -166,9 +176,10 @@ private final class RecordingCapture: NSObject, SCRecordingOutputDelegate, SCStr
         output = SCRecordingOutput(configuration: recording, delegate: self)
     }
 
-    var duration: Double {
-        let seconds = output.recordedDuration.seconds
-        return seconds.isFinite ? max(0, seconds) : 0
+    var elapsed: Double {
+        guard let startedAt else { return 0 }
+        let time = startedAt.duration(to: .now).components
+        return Double(time.seconds) + Double(time.attoseconds) / 1e18
     }
 
     func start() async throws {
@@ -178,7 +189,7 @@ private final class RecordingCapture: NSObject, SCRecordingOutputDelegate, SCStr
             try result.get()
             throw interrupted
         }
-        if !started { try await withCheckedThrowingContinuation { startWaiter = $0 } }
+        if startedAt == nil { try await withCheckedThrowingContinuation { startWaiter = $0 } }
     }
 
     func stop() async throws {
@@ -189,8 +200,9 @@ private final class RecordingCapture: NSObject, SCRecordingOutputDelegate, SCStr
     }
 
     nonisolated func recordingOutputDidStartRecording(_ recordingOutput: SCRecordingOutput) {
+        let time = ContinuousClock.now
         Task { @MainActor in
-            started = true
+            startedAt = time
             startWaiter?.resume()
             startWaiter = nil
         }
