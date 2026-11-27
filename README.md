@@ -1,0 +1,45 @@
+# offstage
+
+给当前 macOS 登录会话多一块虚拟显示器。通过 CLI 把指定窗口搬进去、截图，再带着当前内容取回。应用启动和操作可搭配现有 Computer Use。
+
+[开发状态和下一步](docs/status.md)记录已经验证的行为、安装版更新方式和剩余任务。
+
+## 本机构建
+
+需要 macOS 15 或更高版本及 Swift 6。运行 `bash scripts/build-app.sh` 构建菜单栏 App。开发时可通过 `OFFSTAGE_SIGN_IDENTITY` 指定本机已有的签名身份。
+
+```sh
+app="$(bash scripts/build-app.sh)"
+open "$app" --args --inactive --permissions
+export PATH="$(swift build --show-bin-path):$PATH"
+offstage status
+```
+
+点击授权面板里的两个按钮，按 macOS 的提示开启辅助功能和屏幕录制。系统要求重新打开 App 时，按系统提示操作。App 已运行时可通过菜单栏「授予权限…」或 `offstage permissions` 打开面板。
+
+首次正常打开 App 并完成授权后，点「启用 offstage」开始使用。用 `--inactive` 打开时可通过 `offstage enable` 启用。用 `offstage windows` 看窗口 ID，用 `offstage place --window ID` 搬入，用 `offstage screenshot -o /tmp/offstage.png` 截取虚拟屏，用 `offstage release --window ID` 取回。`offstage disable` 先取回受管理的窗口再停用虚拟屏。
+
+## 录屏与关键步骤
+
+可以从菜单栏开始、停止录屏，或用 `offstage record start` 和 `offstage record stop`。录屏采集虚拟屏画面，停止后 CLI 返回本机 MP4 路径。用 `offstage mark "保存后出现提示"` 留下截图和时间。录制期间的步骤会写入当前录屏记录，并带上视频时间。`offstage recordings` 列出最近的录屏及其步骤。
+
+从菜单栏选「打开工作台」，查看虚拟屏实时画面和最近录屏。选一段录像，再点关键步骤，可以跳到对应时间并打开完整截图。`offstage workbench` 返回本机访问地址，适合脚本使用。
+
+## 开发时自用
+
+```sh
+bash scripts/check-cli.sh
+bash scripts/check-display.sh
+bash scripts/dogfood.sh
+bash scripts/check-workbench.sh
+```
+
+`check-cli.sh` 检查 CLI 与后台进程的连接，以及虚拟屏停用时的截图和录屏结果。`check-display.sh` 验证虚拟显示器可以加入和移除，期间物理显示器配置保持原样。`dogfood.sh` 打开两个测试窗口，验证只搬走指定窗口、截图包含预期画面，以及取回后回到原位。验证命令会打印产物目录。可设置 `OFFSTAGE_DOGFOOD_APP`，让桌面验证复用已授权的 App。
+
+如果安装版正在运行且虚拟屏已启用，可用 `bash scripts/dogfood.sh --reuse-display` 直接验证搬窗和截图。现有虚拟屏会继续运行。
+
+设置 `OFFSTAGE_DOGFOOD_RECORD=1` 可同时验证 MP4 能解封装、只有视频轨道，以及关键步骤的时间落在视频时长内。该检查使用 `ffprobe`。
+
+`check-workbench.sh` 用测试录像和无头 Chrome 验证回放、按步骤跳转和窄屏布局。它需要 `ffmpeg`，以及本机的 Playwright 或已安装的 `playwright-cli`。
+
+使用 Computer Use 的 Agent 可加载 [offstage Skill](skills/offstage/SKILL.md)。

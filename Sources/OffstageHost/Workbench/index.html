@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>offstage 工作台</title>
+  <link rel="stylesheet" href="/workbench.css">
+  <script src="/workbench.js" type="module"></script>
+</head>
+<body>
+  <header class="masthead">
+    <span class="brand">offstage<span class="brand-dot">.</span></span>
+    <h1>本机工作台</h1>
+    <span class="local">仅本机</span>
+  </header>
+  <main>
+    <section aria-labelledby="live-title">
+      <header class="section-head">
+        <h2 id="live-title"><span>01</span> 实时画面</h2>
+        <p id="capture-status" role="status">连接中…</p>
+      </header>
+      <div class="monitor">
+        <img id="live" width="1280" height="720" alt="offstage 虚拟显示器实时画面" hidden>
+        <p id="preview-message">正在连接 offstage</p>
+      </div>
+      <footer class="monitor-footer">
+        <span id="display-info">虚拟显示器</span>
+        <span>只读预览</span>
+      </footer>
+      <aside id="permissions" aria-label="缺少权限" hidden>
+        <a id="accessibility-link" href="x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility" hidden>开启辅助功能 ↗</a>
+        <a id="recording-link" href="x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture" hidden>开启屏幕录制 ↗</a>
+        <span>也可从 offstage 菜单栏打开授权面板。</span>
+      </aside>
+    </section>
+    <section class="archive" aria-labelledby="archive-title">
+      <header class="section-head">
+        <h2 id="archive-title"><span>02</span> 回放</h2>
+      </header>
+      <div class="archive-layout">
+        <div>
+          <h3 id="videos-title">最近录屏</h3>
+          <p id="archive-empty" class="empty">用菜单栏或 <code>offstage record start</code> 开始录屏。</p>
+          <ul id="archive-list" aria-labelledby="videos-title"></ul>
+        </div>
+        <div id="replay">
+          <div id="player" hidden>
+            <video id="video" aria-label="虚拟屏录像回放" width="1280" height="720"
+                   controls loading="lazy" preload="none" playsinline></video>
+            <p id="playback-status" class="subtle" role="status"></p>
+            <a id="step-frame" target="_blank" rel="noopener" hidden>查看当时的完整截图 ↗</a>
+          </div>
+          <h3 id="steps-title">关键步骤</h3>
+          <p id="steps-empty" class="empty">用 <code>offstage mark "步骤说明"</code> 留下截图。</p>
+          <ol id="steps-list" aria-labelledby="steps-title"></ol>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

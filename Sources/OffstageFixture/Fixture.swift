@@ -1,0 +1,37 @@
+import AppKit
+
+@main
+@MainActor
+struct Fixture {
+    static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let primary = makeWindow("offstage fixture · PRIMARY", color: .systemBlue, offset: 0)
+        let secondary = makeWindow("offstage fixture · SECONDARY", color: .systemOrange, offset: 130)
+        primary.orderFrontRegardless()
+        secondary.orderFrontRegardless()
+        withExtendedLifetime([primary, secondary]) { app.run() }
+    }
+
+    private static func makeWindow(_ title: String, color: NSColor, offset: CGFloat) -> NSWindow {
+        let window = NSWindow(contentRect: CGRect(x: 80 + offset, y: 100 + offset, width: 420, height: 260),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.tabbingMode = .disallowed
+        window.title = title
+        let view = NSView(frame: .zero)
+        view.wantsLayer = true
+        view.layer?.backgroundColor = color.cgColor
+        let label = NSTextField(labelWithString: title)
+        label.textColor = .white
+        label.font = .boldSystemFont(ofSize: 22)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+        ])
+        window.contentView = view
+        return window
+    }
+}

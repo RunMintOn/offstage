@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+const [url, output] = process.argv.slice(2);
+const require = createRequire(import.meta.url);
+let chromium;
+try {
+  ({ chromium } = require("playwright"));
+} catch {
+  const entry = realpathSync(execFileSync("which", ["playwright-cli"], { encoding: "utf8" }).trim());
+  ({ chromium } = createRequire(entry)("playwright"));
+}
+
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 1240, height: 960 } });
+  await page.goto(url);
+  await page.getByText("启用 offstage 虚拟屏后显示画面。").waitFor();
+  const recording = page.locator("#archive-list button").first();
+  await recording.click();
+  const step = page.getByRole("button", { name: /校验失败/ });
+  await step.click();
+  await page.getByText("已跳到 0:02 · 校验失败").waitFor();
+  assert.match(await page.getByRole("link", { name: "查看当时的完整截图" }).getAttribute("href"), /^\/media\/step\//);
+  const video = page.locator("video");
+  await page.waitForFunction(() => {
+    const video = document.querySelector("video");
+    return !video.seeking && video.currentTime >= 2 && video.readyState >= 2;
+  });
+  await video.evaluate(element => element.pause());
+  assert.equal(await step.locator("img").evaluate(async image => {
+    await image.decode();
+    return image.naturalWidth;
+  }), 320);
+  await page.screenshot({ path: join(output, "desktop.png"), fullPage: true });
+
+  const narrow = await browser.newPage({ viewport: { width: 375, height: 812 } });
+  await narrow.goto(url);
+  await narrow.locator("#archive-list button").first().waitFor();
+  assert.equal(await narrow.evaluate(() => document.documentElement.scrollWidth), 375);
+  await narrow.screenshot({ path: join(output, "narrow.png"), fullPage: true });
+  console.log("工作台回放、按步骤跳转和窄屏布局通过。");
+} finally {
+  await browser.close();
+}

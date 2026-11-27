@@ -1,0 +1,150 @@
+import Foundation
+import OffstageProtocol
+
+@MainActor
+final class Workbench {
+    private let displays: Displays
+    private let recordings: Recordings
+    private var server: WorkbenchServer?
+    private var opening: Task<URL, any Error>?
+    private var address: URL?
+    private var capturing: Task<Data, any Error>?
+
+    init(displays: Displays, recordings: Recordings) {
+        self.displays = displays
+        self.recordings = recordings
+    }
+
+    func start() async throws -> URL {
+        if let address { return address }
+        if let opening { return try await opening.value }
+        let newServer = try WorkbenchServer { [weak self] path in
+            guard let self else { return .text("503 Service Unavailable", "offstage 已退出。") }
+            return await self.route(path)
+        }
+        let task = Task { try await newServer.start() }
+        opening = task
+        defer { opening = nil }
+        let url = try await task.value
+        server = newServer
+        address = url
+        return url
+    }
+
+    private func route(_ path: String) async -> WebResponse {
+        switch path {
+        case "/": asset("index", "html", "text/html; charset=utf-8")
+        case "/workbench.css": asset("workbench", "css", "text/css; charset=utf-8")
+        case "/workbench.js": asset("workbench", "js", "text/javascript; charset=utf-8")
+        case "/api/state": state()
+        case "/api/live.jpg": await frame()
+        default: media(path)
+        }
+    }
+
+    private func asset(_ name: String, _ ext: String, _ mime: String) -> WebResponse {
+        let bundle = Bundle.main.url(forResource: "offstage_OffstageHost", withExtension: "bundle")
+            .flatMap(Bundle.init(url:)) ?? Bundle.module
+        if let file = bundle.url(forResource: name, withExtension: ext, subdirectory: "Workbench"),
+           let contents = try? Data(contentsOf: file) {
+            return WebResponse(type: mime, body: contents)
+        }
+        return .text("404 Not Found", "找不到工作台资源。")
+    }
+
+    private struct ViewState: Encodable {
+        let display: DisplayInfo?
+        let permissions: Permissions
+        let active: Video?
+        let recordings: [Video]
+        let steps: [Marker]
+    }
+
+    private struct Video: Encodable {
+        let id: UUID
+        let started: Date
+        let state: RecordingInfo.State
+        let duration: Double
+        let error: String?
+        let videoURL: String?
+        let steps: [Marker]
+
+        init(_ recording: RecordingInfo) {
+            id = recording.id
+            started = recording.started
+            state = recording.state
+            duration = recording.duration
+            error = recording.error
+            videoURL = recording.state == .saved ? "/media/video/\(id.uuidString)" : nil
+            steps = recording.steps.map(Marker.init)
+        }
+    }
+
+    private struct Marker: Encodable {
+        let summary: String
+        let time: Date
+        let imageURL: String
+        let videoOffset: Double?
+
+        init(_ step: Step) {
+            summary = step.summary
+            time = step.time
+            imageURL = "/media/step/\(Workbench.imageID(step))"
+            videoOffset = step.videoOffset
+        }
+    }
+
+    private func inventory() -> ([RecordingInfo], [Step]) {
+        (Array(recordings.recent().prefix(20)), Array(recordings.standaloneSteps().prefix(30)))
+    }
+
+    private func state() -> WebResponse {
+        let (videos, steps) = inventory()
+        let snapshot = ViewState(display: displays.info, permissions: .current, active: recordings.active.map(Video.init),
+                                 recordings: videos.map(Video.init), steps: steps.map(Marker.init))
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        do { return WebResponse(type: "application/json", body: try encoder.encode(snapshot)) }
+        catch { return .text("500 Internal Server Error", "无法读取工作台状态。") }
+    }
+
+    private func frame() async -> WebResponse {
+        guard let display = displays.info else { return .text("409 Conflict", "虚拟屏已停用。") }
+        guard Permissions.current.screenRecording else { return .text("403 Forbidden", "请先授予屏幕录制权限。") }
+        do {
+            if let capturing { return WebResponse(type: "image/jpeg", body: try await capturing.value) }
+            let task = Task {
+                let image = try await Capture.image(display: display, maxWidth: 1_280)
+                guard displays.info?.id == display.id else {
+                    throw OffstageError("display_changed", "虚拟屏已变化。")
+                }
+                return try Capture.encode(image, as: .jpeg)
+            }
+            capturing = task
+            defer { capturing = nil }
+            return WebResponse(type: "image/jpeg", body: try await task.value)
+        } catch {
+            return .text("503 Service Unavailable", error.localizedDescription)
+        }
+    }
+
+    private func media(_ path: String) -> WebResponse {
+        let parts = path.split(separator: "/")
+        guard parts.count == 3, parts[0] == "media", let id = UUID(uuidString: String(parts[2])) else {
+            return .text("404 Not Found", "找不到该页面。")
+        }
+        let (videos, steps) = inventory()
+        if parts[1] == "video", let video = videos.first(where: { $0.id == id && $0.state == .saved }) {
+            return WebResponse(type: "video/mp4", file: URL(filePath: video.path))
+        }
+        if parts[1] == "step",
+           let marker = (steps + videos.flatMap(\.steps)).first(where: { Self.imageID($0) == id.uuidString }) {
+            return WebResponse(type: "image/png", file: URL(filePath: marker.imagePath))
+        }
+        return .text("404 Not Found", "媒体文件不可用。")
+    }
+
+    nonisolated private static func imageID(_ step: Step) -> String {
+        URL(filePath: step.imagePath).deletingPathExtension().lastPathComponent
+    }
+}
