@@ -4,6 +4,7 @@
 
 v1 的完整设计记录在 `.scratch/offstage-v1/spec.md`。改设计先改那份文件。
 继续开发前读 `docs/status.md`，里面记录了当前实现、可复跑的验收和安装版更新方式。
+系统 API 约束、Swift/SPM 坑位和未验证项在 `docs/implementation-notes.md`。
 
 ## Agent skills
 

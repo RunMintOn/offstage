@@ -1,6 +1,10 @@
 # 当前开发状态
 
-[v1 规格](../.scratch/offstage-v1/spec.md)记录完整产品范围。当前已实现 Swift CLI 和菜单栏进程、虚拟显示器生命周期、按 ID 搬入和取回窗口、PNG 截图、授权面板、录屏与关键步骤，以及本机网页工作台。启动和操作 App 由现有 `37-cua-mcp` 提供，Agent 可加载 [offstage Skill](../skills/offstage/SKILL.md) 串起这些能力。
+[v1 规格](../.scratch/offstage-v1/spec.md)记录完整产品范围，[实现要点与踩坑](implementation-notes.md)记录系统 API 约束、Swift/SPM 坑位和未验证项。当前已实现 Swift CLI 和菜单栏进程、虚拟显示器生命周期、按 ID 搬入和取回窗口、PNG 截图、授权面板、录屏与关键步骤，以及本机网页工作台。启动和操作 App 由现有 `37-cua-mcp` 提供，Agent 可加载 [offstage Skill](../skills/offstage/SKILL.md) 串起这些能力。
+
+## 环境
+
+macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安装位置 `~/Applications/offstage.app`，用钥匙串中的 `Apple Development` 证书固定签名。
 
 ## 验证记录
 
