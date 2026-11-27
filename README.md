@@ -25,6 +25,8 @@ offstage status
 
 从菜单栏「送出当前窗口」，把已有内容的窗口交给 Agent。「取回窗口」会等待该窗口上已登记的操作结束，随后将窗口搬回物理屏。用完后，从「继续 Agent 操作」选回该窗口。Agent 会重新读取窗口状态后再操作。通过命令行可用 `offstage handoff take --window ID` 和 `offstage handoff resume --window ID` 做相同的交接。
 
+需要连续使用物理屏时，先打开目标窗口再交给 Agent。本机实测 Computer Use 冷启动 Chrome 时，窗口会出现在物理屏并切到前台。已打开的 Chrome 搬入虚拟屏后，用户可在 TextEdit 打字，同时让 Agent 搜索。
+
 ## 录屏与关键步骤
 
 可以从菜单栏开始、停止录屏，或用 `offstage record start` 和 `offstage record stop`。录屏采集虚拟屏画面，停止后 CLI 返回本机 MP4 路径。用 `offstage mark "保存后出现提示"` 留下截图和时间。录制期间的步骤会写入当前录屏记录，并带上视频时间。`offstage recordings` 列出最近的录屏及其步骤。

@@ -10,7 +10,7 @@ OFFSTAGE_DOGFOOD_HANDOFF=1 OFFSTAGE_DOGFOOD_RECORD=1 bash scripts/dogfood.sh --r
 
 脚本保留同一应用两个测试窗口的状态、蓝色和绿色预览、关键步骤截图和录像对应帧。它会验证目标窗口取回前必须等登记操作结束，显式恢复后回到原虚拟屏。真实 AppKit 工作表打开时，新操作登记应返回 `window_blocked`，关闭后恢复。用截图和两个窗口的实际位置核对输出。
 
-菜单栏路径补测一次。从「送出当前窗口」送出可编辑的测试窗口。让 Agent 登记一个操作，随后从菜单栏取回该窗口，观察等待状态。登记结束后编辑窗口里的测试内容，从菜单栏选「继续 Agent 操作」，确认 Agent 先读到修改后的值。关闭测试窗口或手动移回物理屏，确认下一次登记报告原因。
+从「送出当前窗口」送出可编辑的测试窗口。让 Agent 登记一个操作，随后从菜单栏取回该窗口，观察等待状态。登记结束后编辑窗口里的测试内容，从菜单栏选「继续 Agent 操作」，确认 Agent 先读到修改后的值。关闭测试窗口或手动移回物理屏，确认下一次登记报告原因。
 
 持续在物理屏输入时短暂悬停 offstage 图标，查看缩略图是否更新，同时观察输入和前台应用。离开图标或打开菜单后缩略图应消失。关闭虚拟屏后确认工作台显示停用。
 
@@ -21,7 +21,7 @@ OFFSTAGE_DOGFOOD_HANDOFF=1 OFFSTAGE_DOGFOOD_RECORD=1 bash scripts/dogfood.sh --r
 1. 在可退出 Chrome 的时间开始。保存现有工作，在物理屏打开另一个 App 的空白文档。准备三段已知文本，分别覆盖 Chrome 启动、窗口搬运和搜索操作。
 2. 在终端运行 `swift scripts/observe-desktop.swift > desktop.tsv`。记录各阶段时间。观察代码采样光标和前台应用，也记录 macOS 的前台应用切换通知。它不发送输入。
 3. 从 Chrome 未运行开始，用 37 的 macOS `get_app_state` 启动 `com.google.Chrome`。测试人输入第一段文本，同时目视物理屏是否闪现 Chrome。运行 `offstage wait com.google.Chrome`，确认唯一目标窗口，保留 ID、PID、原位置。
-4. 测试人输入第二段文本。用 `offstage place --window ID` 搬运并确认显示器。用已验证的窗口定向接口操作，或确保按 App 寻址的 Computer Use 只有那个目标窗口。
+4. 如果冷启动抢走前台，先记为冷启动失败，让测试人切回输入窗口，再继续测搬运和搜索。测试人输入第二段文本。用 `offstage place --window ID` 搬运并确认显示器。用已验证的窗口定向接口操作，或确保按 App 寻址的 Computer Use 只有那个目标窗口。搬入后先重读 CUA 状态。
 5. 测试人输入第三段文本。按 [offstage Skill](../skills/offstage/SKILL.md)逐次登记 Computer Use 调用。Chrome 可用 `pressKey("super+l")`、`typeText("macOS ScreenCaptureKit")` 和 `pressKey("Return")`。等待结果页后，读取 AX 结果并保存虚拟屏截图。运行 `offstage release --window ID` 后确认窗口回到原位且保留结果。
 6. 停止观察脚本。逐段对比实际文本，记录是否丢字、串到 Chrome、切换了前台或移动了光标。窗口闪现以现场观察为准，前台切换同时看日志。将启动、搬运、搜索三段分别记结果。
 

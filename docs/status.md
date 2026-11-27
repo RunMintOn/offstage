@@ -17,8 +17,11 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 | `OFFSTAGE_DOGFOOD_RECORD=1 OFFSTAGE_DOGFOOD_HANDOFF=1 bash scripts/dogfood.sh --reuse-display` | 签名安装版真机通过。两个窗口的搬运和交接、实时预览蓝绿变化、MP4、关键步骤截图及实际视频帧均通过。真实 AppKit 工作表打开时，`handoff begin` 返回 `window_blocked`，关闭后恢复。产物在 `/tmp/offstage-dogfood.dIwaKl`。 |
 | `OFFSTAGE_DOGFOOD_APP="$HOME/Applications/offstage.app" bash scripts/dogfood.sh --crash-recovery` | 隔离真机通过。直接结束宿主后，测试窗口暂时消失。重启后重建虚拟屏，同一窗口恢复到物理屏原位。产物在 `/tmp/offstage-dogfood.SktSIq`。 |
 | `bash scripts/check-workbench.sh` | 通过。无头 Chrome 使用测试录像验证回放和关键步骤跳转，检查了宽屏与窄屏布局。也用打包后的 App 验证了资源加载。 |
-| Chrome 与 Computer Use | 超时由三个遗留的无界面 Chrome 实例同名引起。全部结束后，同一 Pi 连接的 `cua.getApp("com.google.Chrome")` 从 `-10005: timeoutReached` 变为 2.2 秒返回窗口。排查方法见 [与 Computer Use 组合](computer-use-integration.md)。产物在 `/tmp/offstage-chrome-clean.sQeWFg`，更早的对照在 `/tmp/offstage-chrome.bKxtn1`。 |
+| Chrome 与 Computer Use | 结束三个同名无界面 Chrome 实例后，同一 Pi 连接的 `cua.getApp("com.google.Chrome")` 从 `-10005: timeoutReached` 变为 2.2 秒返回窗口。排查方法见 [与 Computer Use 组合](computer-use-integration.md)。产物在 `/tmp/offstage-chrome-clean.sQeWFg`，更早的对照在 `/tmp/offstage-chrome.bKxtn1`。 |
 | 虚拟屏 Chrome 搜索 | 在已打开的 Chrome 上通过。完整 AX 树包含地址栏。通过 `super+l`、`typeText`、`Return` 提交本地查询及 Google 搜索 `macOS ScreenCaptureKit`，读取 Apple Developer 文档结果。真实搜索的搬运和输入阶段未采样到前台切换，地址栏聚焦至读取结果期间未采样到光标移动。浏览器回到原新标签页并取回物理屏。产物在 `/tmp/offstage-v1-accept.7Knt14`。 |
+| Chrome 冷启动 | 无同名实例时，`cua.getApp` 成功启动 Chrome，但 Chrome 窗口直接出现在物理屏上，并从 TextEdit 抢走前台。系统激活事件和现场截图都确认了这一点。日志见 `/tmp/offstage-live.jLvATD/desktop.tsv`。 |
+| Chrome 与 TextEdit 同时操作 | 恢复 TextEdit 前台后，搬入和搜索期间未记录前台切换。虚拟屏 Chrome 返回 Apple Developer 搜索结果，取回后窗口回到原位。操作者看过 TextEdit 截图后确认接收内容符合当时的实际输入。产物在 `/tmp/offstage-live.jLvATD`。 |
+| 菜单栏悬停、取回和继续 | 操作者确认悬停时看到虚拟屏画面，TextEdit 继续接收输入。同一个 TextEdit 窗口从菜单送出，操作登记期间取回进入 `waiting` 并留在虚拟屏，结束登记后回到物理屏。操作者追加「接手成功」，从菜单继续。Agent 按新 `handoffRevision` 截图，读到修改后的内容。窗口最后归还原位，产物在 `/tmp/offstage-live.jLvATD`。 |
 | 虚拟屏分辨率切换 | `swift scripts/check-resolution.swift "$(swift build --show-bin-path)/offstage"` 使用签名安装版真机通过。同一虚拟屏从 1920×1080 切到 1280×720 后恢复。CLI 状态和两张 PNG 尺寸均正确，物理屏的分辨率、位置、主屏和镜像状态保持原样。 |
 
 ## 安装版与更新
@@ -37,6 +40,5 @@ bash scripts/build-app.sh
 
 ## 接下来
 
-1. **Chrome 冷启动与并行打字。** 排除同名无界面实例后，从未运行开始复测启动和搬运，重跑已通过的搜索操作。操作者在另一 App 输入已知文本，逐段核对丢字、串屏、前台切换和窗口闪现。
-2. **菜单栏。** 从菜单栏送出、等待取回、编辑并恢复同一个窗口。悬停预览时持续打字，检查画面和焦点。
-3. **生命周期。** 实际登录、睡眠唤醒、外接屏拔插、在系统设置改虚拟屏分辨率，从物理屏向右移动进入虚拟屏。现有日志已在虚拟屏坐标范围采样到指针，也采样到它回到物理屏。以上项目的操作顺序和判断标准见[真机验收步骤](desktop-acceptance.md)。
+- **冷启动。** 组合流程当前应使用已打开的目标窗口。要把冷启动也做到无打扰，需要另行验证 Chrome 的启动方式。
+- **生命周期。** 实际登录、睡眠唤醒、外接屏拔插、在系统设置改虚拟屏分辨率，从物理屏向右移动进入虚拟屏。现有日志已在虚拟屏坐标范围采样到指针，也采样到它回到物理屏。操作顺序和判断标准见[真机验收步骤](desktop-acceptance.md)。

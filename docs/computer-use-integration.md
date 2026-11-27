@@ -35,10 +35,11 @@
 - 判定依据是「按 bundle ID 解析的 App 目标」。offstage 与窗口操作按窗口 ID 和 PID 寻址，不受此问题影响，所以会出现「offstage 一切正常、Computer Use 超时」的组合现象。
 - 同名的 `--headless` Chrome 来自 `playwright`/CDP 自动化很常见。Playwright 的 `chromium.launch({ channel: "chrome" })` 就是这种形态，本仓库的 `scripts/check-workbench.sh` 也会产生，脚本结束时正常关闭。
 - 结束无界面实例是恢复手段，不是长期方案。长期方案要么让自动化使用独立浏览器（`chromium` 而非 `channel: "chrome"`），要么在操作前确认同名实例数量。
-- 已观察：一次冷启动尝试期间 Chrome 成为前台（`NSWorkspace.didActivateApplicationNotification`）。是否每次都会闪现、能否避免，未验证。
+- 清理同名实例后，从 Chrome 完全退出状态调用 `cua.getApp` 可成功启动。在真机测试中，Chrome 先出现在物理屏并抢到 TextEdit 的前台。由 `NSWorkspace.didActivateApplicationNotification` 和现场截图交叉确认。测试记录在 [当前开发状态](status.md)。
 - Chrome 已打开时，搬入后 `cua.getApp` 能返回完整 AX 树。在虚拟屏里用 `pressKey("super+l")`、`typeText` 和 `pressKey("Return")` 完成了本地查询和真实 Google 搜索。刚提交时 URL 可能已经变化，页面 AX 仍显示「新标签页」。等结果页标题与结果链接都出现再判定成功。
 - 地址栏建议弹层可能在 `offstage windows` 短暂增加同 PID 的空标题窗口。用搬运前记录的 ID、PID、所在屏和 CUA 的标准窗口确认目标。如果发现第二个可操作的 Chrome 窗口，先确认 CUA 的寻址结果。
-- 并行打字和清理同名实例后的冷启动仍待测。
+- 如果搬运前已读取 CUA 状态，搬运后立即发按键可能返回 `The user changed … Re-query the latest state with get_app_state`。搬入并确认窗口 ID、PID 和所在屏后，先重新 `getAXState` 再发键。一次真机复测已通过。
+- 恢复 TextEdit 前台后，搬入已打开的 Chrome 并搜索，未记录前台切换。操作者确认 TextEdit 接收结果符合这次实际输入。
 
 ## 与其他记录的关系
 
