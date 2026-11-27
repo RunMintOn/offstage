@@ -7,15 +7,17 @@ final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let host: Host
     private let inactive: Bool
     private let openPermissionsOnLaunch: Bool
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
     private var preview: MenuPreview?
     private let completedSetupKey = "completedPermissionSetup"
-    private lazy var permissionPanel = PermissionPanel { [weak self] enable in
+    private lazy var permissionPanel = PermissionPanel(iconChanged: { [weak self] icon in
+        self?.item.button?.image = icon.image
+    }, finished: { [weak self] enable in
         guard let self, enable else { return }
         UserDefaults.standard.set(true, forKey: completedSetupKey)
         startDisplay()
-    }
+    })
     private var lastError: String?
 
     init(host: Host, inactive: Bool, openPermissions: Bool) {
@@ -28,7 +30,9 @@ final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let button = item.button {
-            button.title = "offstage"
+            button.image = MenuBarIcon.selected().image
+            button.toolTip = "offstage"
+            button.setAccessibilityLabel("offstage")
             preview = MenuPreview(button: button, displays: host.displays)
         }
         item.menu = menu
@@ -90,7 +94,7 @@ final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if host.workbenchPortInUse { heading("工作台端口被占用，请重新打开工作台。") }
         add("打开工作台", #selector(openWorkbench))
-        add(Permissions.current.allGranted ? "权限设置…" : "授予权限…", #selector(showPermissions))
+        add("权限与外观…", #selector(showPermissions))
         if Bundle.main.bundleURL.pathExtension == "app" {
             let loginStatus = SMAppService.mainApp.status
             let entry = add("登录时启动", #selector(toggleLoginItem))

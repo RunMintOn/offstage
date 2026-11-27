@@ -21,11 +21,13 @@ export PATH="$app/Contents/MacOS:$PATH"
 offstage status
 ```
 
-点击授权面板里的两个按钮，按 macOS 的提示开启辅助功能和屏幕录制。系统要求重新打开 App 时，按系统提示操作。App 已运行时可通过菜单栏「授予权限…」或 `offstage permissions` 打开面板。
+点击「权限与外观」面板里的授权按钮，按 macOS 的提示开启辅助功能和屏幕录制。系统要求重新打开 App 时，按系统提示操作。App 已运行时可通过 offstage 菜单的「权限与外观…」或 `offstage permissions` 打开面板。
 
 首次正常打开 App 并完成授权后，点「启用 offstage」开始使用。用 `--inactive` 打开时可通过 `offstage enable` 启用。用 `offstage windows` 看窗口 ID，用 `offstage place --window ID` 搬入，用 `offstage screenshot -o /tmp/offstage.png` 截取虚拟屏，用 `offstage release --window ID` 取回。`offstage disable` 先取回受管理的窗口再停用虚拟屏。
 
 悬停 offstage 菜单栏图标可看实时缩略图。想持续看画面，从菜单打开「悬浮预览」。可以拖住标题栏移动，关闭后再打开会回到上次位置。菜单里的「登录时启动」可以让 macOS 在下次登录时打开 offstage 并准备虚拟屏。
+
+在「权限与外观…」的「菜单栏图标」中可以切换细线或实心幕缝。默认使用细线，切换立即生效并记住选择。
 
 在菜单栏的「虚拟屏位置」里可以选左上角、右上角、左下角或右下角，默认左上角。虚拟屏放在物理屏布局外侧，只在角点相接。可以选一个避开常用热角的位置。设置会保留，下次启用虚拟屏时生效。
 

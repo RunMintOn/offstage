@@ -12,7 +12,7 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 
 | 检查 | 结果 |
 | --- | --- |
-| `swift test` | 通过。验证单屏四个角点、错位多屏的外侧角点，以及登记中的操作阻止提前搬回、凭证匹配、取回失败后仍暂停和显式恢复。 |
+| `swift test` | 通过。验证单屏四个角点、错位多屏的外侧角点、窗口交接，以及权限与外观面板的菜单栏图标选项即时通知并保存。权限与外观面板用 AppKit 离屏查看浅色和深色。 |
 | `OFFSTAGE_TEST_FLOATING_PREVIEW=1 swift test` | 通过。AppKit 浮窗打开后保持原前台应用，关闭按钮和菜单开关走同一关闭流程，改变原生窗口位置后再打开能恢复坐标。此测试打开真实浮窗，用 AppKit 设置位置。实体鼠标拖动、切换 Space 和实时画面刷新仍待现场复核。强制取回覆盖迟到凭证与失败后重试。 |
 | `OFFSTAGE_DOGFOOD_HANDOFF=1 bash scripts/dogfood.sh --reuse-display` | 更新后的签名安装版通过。操作登记同时返回经过实际位置核对的窗口 ID、PID 和虚拟屏 ID。正常交接、恢复和弹窗阻塞通过。产物在 `/tmp/offstage-dogfood.Hp0R77`。 |
 | `bash scripts/package-release.sh --local` | 构建 Apple Silicon 本地 ZIP 和 cask。Homebrew 7 隔离安装和卸载成功，验收了 App 和 CLI 链接。Gatekeeper 拦截了从隔离安装执行的临时签名 CLI。签名与公证后仍需在干净环境验收正式包。 |
@@ -34,7 +34,7 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 
 ## 安装版与更新
 
-`~/Applications/offstage.app` 已用原签名更新。辅助功能和屏幕录制授权在更新后保留。安装版已包含四角位置选项、录屏、网页工作台、交接和强制取回、悬停和悬浮预览、登录项、崩溃恢复及内置 CLI。工作台已写入端口记录，更新后核对了工作台接口读到的虚拟屏 ID 与 CLI 一致。
+`~/Applications/offstage.app` 已用原签名更新。辅助功能和屏幕录制授权在更新后保留。安装版已包含朱红侧光 App 图标、新版「权限与外观」面板、细线与实心菜单栏图标、四角位置选项、录屏、网页工作台、交接和强制取回、悬停和悬浮预览、登录项、崩溃恢复及内置 CLI。工作台已写入端口记录，更新后核对了工作台接口读到的虚拟屏 ID 与 CLI 一致。
 
 更新分两步。先构建到临时路径并与安装版比对签名要求，一致后再停用、退出、替换、启动和核对。
 
@@ -52,7 +52,7 @@ diff <(codesign -d -r- "$HOME/Applications/offstage.app" 2>&1 | grep '^designate
 核对通过条件是 `offstage status` 显示 `.active`、两项权限为 true，且 `.display.frame[0]` 等于所选角点。物理屏的 bounds、像素、主屏和镜像状态应与替换前一致。
 
 - 刚启动时 `status` 可能仍报告 macOS 自动分配的原点 `(1728, 0)`，等 1 到 2 秒再读。曾因只查一次 `.active` 就判定成功，角点不符而触发回滚。
-- 直接运行二进制 `~/Applications/offstage.app/Contents/MacOS/offstage-host` 时，用 `pgrep -fx <完整路径>` 精确找宿主 PID。
+- 宿主 PID 读 `~/Library/Application Support/offstage/run/host.pid`，再用 `ps -ww -p "$pid" -o comm=` 核对可执行文件完整路径。带 `--inactive` 参数运行时，`pgrep -fx <完整路径>` 匹配不到。
 - 旧目录用 `trash` 删除，保留到核对通过为止。
 
 重新打开安装版后，用 `offstage status` 确认显示器最终位置和两项权限。建屏初期可能先读到 macOS 自动分配的位置。`offstage workbench` 返回本机网页地址。构建和 CLI 用法见 [README](../README.md)。

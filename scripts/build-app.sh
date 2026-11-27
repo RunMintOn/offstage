@@ -12,6 +12,7 @@ cp Resources/Info.plist "$app/Contents/Info.plist"
 cp "$bin/offstage-host" "$app/Contents/MacOS/offstage-host"
 cp "$bin/offstage" "$app/Contents/MacOS/offstage"
 mkdir -p "$app/Contents/Resources"
+cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 ditto "$bin/offstage_OffstageHost.bundle" "$app/Contents/Resources/offstage_OffstageHost.bundle"
 sign=(--force --sign "${OFFSTAGE_SIGN_IDENTITY:--}")
 if [[ "${OFFSTAGE_DISTRIBUTION:-}" == 1 ]]; then

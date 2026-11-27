@@ -14,6 +14,8 @@ OFFSTAGE_DOGFOOD_HANDOFF=1 OFFSTAGE_DOGFOOD_RECORD=1 bash scripts/dogfood.sh --r
 
 持续在物理屏输入时短暂悬停 offstage 图标，查看缩略图是否更新，同时观察输入和前台应用。离开图标或打开菜单后缩略图应消失。关闭虚拟屏后确认工作台显示停用。
 
+从菜单打开「权限与外观…」，在「菜单栏图标」中切换细线与实心，确认右上角立即更新。重启 App 后确认仍使用所选图标，并能从图标重新打开面板。
+
 ## Chrome 与 Computer Use
 
 先排除同名无界面实例，否则 `cua.getApp` 会报 `-10005: timeoutReached`。判定与清理命令见 [与 Computer Use 组合](computer-use-integration.md)。
