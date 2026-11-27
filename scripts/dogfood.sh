@@ -11,6 +11,7 @@ fi
 if [[ "$mode" != --reuse-display && -z "$app" ]]; then
   app="$(bash scripts/build-app.sh)"
 fi
+swift build >&2
 bin="$(swift build --show-bin-path)"
 cli="$bin/offstage"
 run="$(mktemp -d /tmp/offstage-dogfood.XXXXXX)"
@@ -78,16 +79,22 @@ fixture=$!
 fixture_windows() {
   "$cli" windows | jq --argjson pid "$fixture" '.windows |= map(select(.pid == $pid))'
 }
+wait_for_fixture_windows() {
+  local output="$1" i
+  shift
+  for ((i=0; i<40; i++)); do
+    fixture_windows >"$output"
+    if jq -e "$@" "$output" >/dev/null; then return 0; fi
+    sleep .1
+  done
+  return 1
+}
 "$cli" wait "$fixture" >"$run/wait.json"
-for ((i=0; i<40; i++)); do
-  fixture_windows >"$run/before.json"
-  if jq -e --argjson pid "$fixture" \
-    '[.windows[] | select(.pid == $pid and ((.title // "") | startswith("offstage fixture")))] | length == 2' \
-    "$run/before.json" >/dev/null; then
-    break
-  fi
-  sleep .05
-done
+wait_for_fixture_windows "$run/before.json" \
+  '[.windows[] | select((.title // "") | startswith("offstage fixture"))] | length == 2' || {
+  printf '未看到两个测试窗口。见 %s/before.json\n' "$run" >&2
+  exit 1
+}
 first="$(jq -er --argjson pid "$fixture" \
   '.windows[] | select(.pid == $pid and .title == "offstage fixture · PRIMARY") | .id' "$run/before.json")"
 second="$(jq -er --argjson pid "$fixture" \
@@ -100,12 +107,15 @@ if [[ "$mode" != --reuse-display ]]; then
   display_state="$run/enable.json"
 fi
 "$cli" place --window "$first" >"$run/place.json"
-fixture_windows >"$run/after-place.json"
-jq -e --argjson first "$first" --argjson second "$second" --argjson display "$display" \
+wait_for_fixture_windows "$run/after-place.json" \
+  --argjson first "$first" --argjson second "$second" --argjson display "$display" \
   --slurpfile before "$run/before.json" '
   (.windows[] | select(.id == $first).displayID) == $display
   and (.windows[] | select(.id == $second).frame) == ($before[0].windows[] | select(.id == $second).frame)
-' "$run/after-place.json" >/dev/null
+' || {
+  printf 'WindowServer 未报告目标窗口搬入且另一窗口留在原位。见 %s/after-place.json\n' "$run" >&2
+  exit 1
+}
 
 "$cli" screenshot --window "$first" -o "$run/window.png" >"$run/screenshot.json"
 swift scripts/assert-frame.swift "$run/window.png"
@@ -122,17 +132,13 @@ if [[ "$mode" == --crash-recovery ]]; then
   fi
   enabled=1
   "$cli" enable >"$run/recover.json"
-  for ((i=0; i<40; i++)); do
-    fixture_windows >"$run/after-recover.json"
-    if jq -e --argjson id "$first" --slurpfile before "$run/before.json" '
+  wait_for_fixture_windows "$run/after-recover.json" \
+    --argjson id "$first" --slurpfile before "$run/before.json" '
       (.windows[] | select(.id == $id).frame) == ($before[0].windows[] | select(.id == $id).frame)
-    ' "$run/after-recover.json" >/dev/null; then break; fi
-    sleep .1
-  done
-  if [[ "$i" == 40 ]]; then
+    ' || {
     echo 'offstage 重启后未能把测试窗口恢复到物理屏原位。' >&2
     exit 1
-  fi
+  }
   jq -e '.display.id != null' "$run/recover.json" >/dev/null
   printf '进程异常退出后，重启 offstage 可将窗口恢复到物理屏原位，再次启用虚拟屏。\n'
   exit 0
@@ -184,21 +190,53 @@ if [[ "${OFFSTAGE_DOGFOOD_HANDOFF:-}" == 1 ]]; then
   taken=
   jq -e --argjson display "$display" '.handoffs == [] and .windows[0].displayID == $display and .handoffRevision != null' \
     "$run/handoff-resumed.json" >/dev/null
+
+  kill -USR2 "$fixture"
+  for ((i=0; i<40; i++)); do
+    if "$cli" handoff begin --window "$first" >"$run/handoff-sheet.json"; then
+      operation="$(jq -er '.operation' "$run/handoff-sheet.json")"
+      "$cli" handoff end --window "$first" --operation "$operation" >"$run/handoff-before-sheet.json"
+      operation=
+    elif jq -e '.error.code == "window_blocked"' "$run/handoff-sheet.json" >/dev/null; then
+      break
+    else
+      jq . "$run/handoff-sheet.json" >&2
+      exit 1
+    fi
+    sleep .05
+  done
+  if [[ "$i" == 40 ]]; then
+    echo '工作表打开后仍接受 Agent 操作。' >&2
+    exit 1
+  fi
+  kill -USR2 "$fixture"
+  for ((i=0; i<40; i++)); do
+    if "$cli" handoff begin --window "$first" >"$run/handoff-after-sheet.json"; then
+      operation="$(jq -er '.operation' "$run/handoff-after-sheet.json")"
+      "$cli" handoff end --window "$first" --operation "$operation" >"$run/handoff-after-sheet-end.json"
+      operation=
+      break
+    fi
+    if ! jq -e '.error.code == "window_blocked"' "$run/handoff-after-sheet.json" >/dev/null; then
+      jq . "$run/handoff-after-sheet.json" >&2
+      exit 1
+    fi
+    sleep .05
+  done
+  if [[ "$i" == 40 ]]; then
+    echo '工作表关闭后仍阻止 Agent 操作。' >&2
+    exit 1
+  fi
 fi
 "$cli" release --window "$first" >"$run/release.json"
 first_frame="$(jq -cer --argjson id "$first" '.windows[] | select(.id == $id).frame' "$run/before.json")"
 target="$first"
 first=
-for ((i=0; i<40; i++)); do
-  fixture_windows >"$run/after-release.json"
-  if jq -e --argjson id "$target" --argjson frame "$first_frame" \
-    '.windows[] | select(.id == $id and .frame == $frame)' "$run/after-release.json" >/dev/null; then break; fi
-  sleep .05
-done
-if [[ "$i" == 40 ]]; then
+wait_for_fixture_windows "$run/after-release.json" --argjson id "$target" --argjson frame "$first_frame" \
+  '.windows[] | select(.id == $id and .frame == $frame)' || {
   printf 'WindowServer 没有报告窗口回到原位。见 %s/after-release.json\n' "$run" >&2
   exit 1
-fi
+}
 if [[ -n "$recording" ]]; then
   "$cli" record stop >"$run/record-stop.json"
   recording_id="$recording"
@@ -230,7 +268,7 @@ else
 fi
 printf '单窗口搬运、截图和取回通过。\n'
 if [[ "${OFFSTAGE_DOGFOOD_HANDOFF:-}" == 1 ]]; then
-  printf '操作登记、取回等待和显式恢复通过。\n'
+  printf '操作登记、取回等待、显式恢复及工作表阻塞通过。\n'
 fi
 if [[ "${OFFSTAGE_DOGFOOD_RECORD:-}" == 1 ]]; then
   printf '录屏、步骤记录与视频时间验证通过：%s\n' "$video"

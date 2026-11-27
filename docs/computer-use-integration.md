@@ -10,22 +10,22 @@
 - offstage 能列出、搬运、截图同一个 Chrome 窗口。
 - 同一 Pi 连接上 `cua.getApp("com.apple.calculator")` 1 秒内正常返回 AX 树。
 
-**根因（本次已修复验证）**：macOS 按 bundle ID 归属应用，多个进程可以同时属于 `com.google.Chrome`。无界面、临时 profile 的实例（CI、Playwright、其他项目的自动化）与用户日常 Chrome 同名。其中一个无界面实例还用普通激活策略（`NSApplicationActivationPolicyRegular`，`activationPolicy == 0`）登记，看起来和有窗口的实例一样。Computer Use 按 bundle ID 解析目标时会选到没有可用窗口的进程。
+**已验证的触发条件**：多个进程同时属于 `com.google.Chrome`。无界面、临时 profile 的实例与日常 Chrome 同名。其中一个无界面实例还用普通激活策略（`NSApplicationActivationPolicyRegular`，`activationPolicy == 0`）登记。Computer Use 可能在按 bundle ID 解析目标时选到无窗口进程，具体选中哪个 PID 未观测。
 
-本次遗留了三个无界面实例，来自其他项目的目录（`cwd` 分别指向 `web01-my-portfolio`、`xhs-slicer`、`36-md-editor`），已运行 4 小时到 24 天。全部结束后，同一个 `getApp("com.google.Chrome")` 从超时变为 2.2 秒返回 `Window: "新标签页", App: Google Chrome`。
+本次发现三个无界面实例，已运行 4 小时到 24 天。进程工作目录分属三个项目，发起者和依赖方未确认。全部结束后，同一个 `getApp("com.google.Chrome")` 从超时变为 2.2 秒返回 `Window: "新标签页", App: Google Chrome`。
 
 ## 排查顺序
 
-1. **拿对照**：在同一个 CUA 连接上试一个肯定有窗口的 App（如 `com.apple.calculator`）。对照成功说明连接和原生服务正常，问题在目标 App 的多实例。
+1. **拿对照**：在同一个 CUA 连接上试一个已打开、有窗口的 App（如 `com.apple.calculator`）。对照成功时，优先检查目标 App 的多个进程。
 2. **数实例**：
    ```sh
    swift -e 'import AppKit; for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.Chrome") { print(app.processIdentifier, app.activationPolicy.rawValue) }'
    ```
-   `activationPolicy` 0 是普通应用，1 不参与，2 是后台（`Accessory`）。同名实例里出现两个 0，就要怀疑。
+   `activationPolicy` 0 是 `regular`，1 是 `accessory`，2 是 `prohibited`。同名实例里出现两个 `regular` 时，检查各 PID 的窗口和启动参数。
 3. **看是不是无界面**和**谁在用它**：
    ```sh
    ps -p PID -o pid=,ppid=,etime=,command=        # 查找 --headless 与 --user-data-dir
-   lsof -a -p PID -d cwd -Fn                      # 工作目录揭示所属项目
+   lsof -a -p PID -d cwd -Fn                      # 工作目录提供启动环境线索
    ```
 4. **结束实例前确认全部条件**：可执行路径是 `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`、命令行含 `--headless`、不是用户日常浏览器。`kill -TERM` 即可。**结束别人的进程前要得到操作者许可**，并说明可能中断正在用它的自动化任务。
 5. **复测**：`cua.getApp` 返回窗口标题与 AX 树。
@@ -36,7 +36,9 @@
 - 同名的 `--headless` Chrome 来自 `playwright`/CDP 自动化很常见。Playwright 的 `chromium.launch({ channel: "chrome" })` 就是这种形态，本仓库的 `scripts/check-workbench.sh` 也会产生，脚本结束时正常关闭。
 - 结束无界面实例是恢复手段，不是长期方案。长期方案要么让自动化使用独立浏览器（`chromium` 而非 `channel: "chrome"`），要么在操作前确认同名实例数量。
 - 已观察：一次冷启动尝试期间 Chrome 成为前台（`NSWorkspace.didActivateApplicationNotification`）。是否每次都会闪现、能否避免，未验证。
-- 未验证：清理实例后，Computer Use 在**虚拟屏上的** Chrome 里完成地址栏输入和搜索；`getAXState({disableDiffing: true})` 在虚拟屏 Chrome 上先只返回窗口标题行，是否随后返回完整树未知；并行打字是否会丢字。
+- Chrome 已打开时，搬入后 `cua.getApp` 能返回完整 AX 树。在虚拟屏里用 `pressKey("super+l")`、`typeText` 和 `pressKey("Return")` 完成了本地查询和真实 Google 搜索。刚提交时 URL 可能已经变化，页面 AX 仍显示「新标签页」。等结果页标题与结果链接都出现再判定成功。
+- 地址栏建议弹层可能在 `offstage windows` 短暂增加同 PID 的空标题窗口。用搬运前记录的 ID、PID、所在屏和 CUA 的标准窗口确认目标。如果发现第二个可操作的 Chrome 窗口，先确认 CUA 的寻址结果。
+- 并行打字和清理同名实例后的冷启动仍待测。
 
 ## 与其他记录的关系
 

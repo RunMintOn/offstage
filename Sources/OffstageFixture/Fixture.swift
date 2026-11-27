@@ -17,7 +17,20 @@ struct Fixture {
             primary.contentView?.layer?.backgroundColor = NSColor.systemGreen.cgColor
         }
         change.resume()
-        withExtendedLifetime((primary, secondary, change)) { app.run() }
+        signal(SIGUSR2, SIG_IGN)
+        let toggleSheet = DispatchSource.makeSignalSource(signal: SIGUSR2, queue: .main)
+        toggleSheet.setEventHandler {
+            if let sheet = primary.attachedSheet {
+                primary.endSheet(sheet)
+                sheet.orderOut(nil)
+            } else {
+                let alert = NSAlert()
+                alert.messageText = "offstage fixture · BLOCKING SHEET"
+                alert.beginSheetModal(for: primary)
+            }
+        }
+        toggleSheet.resume()
+        withExtendedLifetime((primary, secondary, change, toggleSheet)) { app.run() }
     }
 
     private static func makeWindow(_ title: String, color: NSColor, offset: CGFloat) -> NSWindow {

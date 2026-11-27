@@ -18,6 +18,7 @@
 - 建屏后 `sleep 200ms` 等 WindowServer 发布，再核对拓扑：新屏 active 且不在 mirror set，其他物理屏的 bounds、pixels、mirror、main 全部不变。不满足就撤销并报 `display_topology`。
 - 位置用 `CGBeginDisplayConfiguration` + `CGConfigureDisplayOrigin` 放到主屏 `maxX`。默认 1920×1080、60Hz、hiDPI 关闭。
 - 建屏是唯一高风险动作（镜像、频限、身份残留）。`Displays.checkCooldown()` 限制 5 秒内重复建屏，重复 `enable` 直接复用现有屏。
+- 签名安装版在虚拟屏分辨率变更后会从 Core Graphics 读到新尺寸，ScreenCaptureKit PNG 尺寸随之更新。复跑见 [真机验收](desktop-acceptance.md#显示器和进程生命周期)。
 
 ## 窗口搬运
 
@@ -27,7 +28,7 @@
 - 搬运前把原 frame 和原 display 写入 `windows.json`，搬运后回读确认完全落在目标屏；失败则尝试移回并清理记录。
 - 回读窗口属性时要区分 `AXError.noValue` 和调用失败。把 `.cannotComplete` 之类当成「窗口不存在」会掩盖真实原因。
 - 取回时原显示器可能已拔掉：用 `Displays.containing()` 判断落点，回不到原位置就居中到主屏可见区域。虚拟屏被系统设成主屏时，`CGMainDisplayID()` 会指向虚拟屏，所以落点只能在物理屏里选。
-- `AXUIElementSetAttributeValue` 返回成功后，`CGWindowListCopyWindowInfo` 里的 frame 会晚几十到几百毫秒才更新。脚本立即断言位置会误报失败，需要轮询到目标值，真机验收脚本已这样做。
+- `AXUIElementSetAttributeValue` 成功且 AX 读到新位置后，`CGWindowListCopyWindowInfo` 仍可能短暂返回旧 frame。搬入和取回都观察到了这个时差。真机验收脚本等 WindowServer 报告预期位置再继续。
 - 真机强制结束 offstage 后，窗口仍留在已消失的显示空间，CG 可见窗口和 AX 窗口列表一度都不返回它。重启先重建同一身份的虚拟屏，窗口重新可操作后再用位置记录恢复。若 CG 仍能按 ID 找到窗口且 PID 匹配，保留 AX 暂时读不到的窗口记录。
 - 测试 fixture 的两个 `NSWindow` 默认会合并成 tab，`CGWindowList` 只看到一个窗口 id。`OffstageFixture` 设置 `tabbingMode = .disallowed`。这是搬窗验收第一次只找到一个窗口的原因。
 - `Handoffs` 按窗口保存当前操作凭证、等待取回或已取回状态。结束操作时执行已排队的取回。用户继续后更新 `handoffRevision`，让 Skill 在很快完成的取回与继续之后仍能发现需要重读应用状态。
@@ -58,6 +59,6 @@
 
 以下是推断或尚未跑过的行为，不要当成已验证事实引用：
 
-- 虚拟屏上的 Chrome 里用 Computer Use 输入地址栏、提交搜索，以及并行打字是否丢字。实例清理后 `getApp` 已能返回窗口，但 `getAXState` 当时只返回窗口标题行，搜索尚未执行。
-- 指针跨越虚拟屏右边缘、睡眠唤醒、外接屏拔插、在系统设置改虚拟屏分辨率。
-- 登录项实际登录、菜单栏悬停预览、从菜单栏完成接手编辑并恢复仍待真机验收。CLI 交接、真实录屏和隔离崩溃恢复已通过。
+- 清理同名 Chrome 实例后的冷启动和物理屏并行打字。已打开的 Chrome 在虚拟屏中的地址栏输入、搜索和结果读取已通过。
+- 从物理屏向右移动指针进入虚拟屏、睡眠唤醒、外接屏拔插，以及在系统设置界面调整虚拟屏分辨率。
+- 登录项实际登录、菜单栏悬停预览、从菜单栏完成接手编辑并恢复仍待真机验收。CLI 交接、工作表阻塞、真实录屏和隔离崩溃恢复已通过。
