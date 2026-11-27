@@ -23,6 +23,7 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 | Chrome 与 TextEdit 同时操作 | 恢复 TextEdit 前台后，搬入和搜索期间未记录前台切换。虚拟屏 Chrome 返回 Apple Developer 搜索结果，取回后窗口回到原位。操作者看过 TextEdit 截图后确认接收内容符合当时的实际输入。产物在 `/tmp/offstage-live.jLvATD`。 |
 | 菜单栏悬停、取回和继续 | 操作者确认悬停时看到虚拟屏画面，TextEdit 继续接收输入。同一个 TextEdit 窗口从菜单送出，操作登记期间取回进入 `waiting` 并留在虚拟屏，结束登记后回到物理屏。操作者追加「接手成功」，从菜单继续。Agent 按新 `handoffRevision` 截图，读到修改后的内容。窗口最后归还原位，产物在 `/tmp/offstage-live.jLvATD`。 |
 | 虚拟屏分辨率切换 | `swift scripts/check-resolution.swift "$(swift build --show-bin-path)/offstage"` 使用签名安装版真机通过。同一虚拟屏从 1920×1080 切到 1280×720 后恢复。CLI 状态和两张 PNG 尺寸均正确，物理屏的分辨率、位置、主屏和镜像状态保持原样。 |
+| 睡眠唤醒 | 从苹果菜单睡眠约 9 秒，再通过触控板或键盘从 Deep Idle 唤醒。宿主 PID 和显示器拓扑保持原样，虚拟屏为 1920×1080，两项权限正常。唤醒后全屏截图成功，测试窗口可搬入、截图并取回原位。产物在 `/tmp/offstage-wake.zByufq` 和 `/tmp/offstage-dogfood.v1mC9K`。 |
 
 ## 安装版与更新
 
@@ -41,4 +42,4 @@ bash scripts/build-app.sh
 ## 接下来
 
 - **冷启动。** 组合流程当前应使用已打开的目标窗口。要把冷启动也做到无打扰，需要另行验证 Chrome 的启动方式。
-- **生命周期。** 实际登录、睡眠唤醒、外接屏拔插、在系统设置改虚拟屏分辨率，从物理屏向右移动进入虚拟屏。现有日志已在虚拟屏坐标范围采样到指针，也采样到它回到物理屏。操作顺序和判断标准见[真机验收步骤](desktop-acceptance.md)。
+- **生命周期。** 实际登录、外接屏拔插、在系统设置改虚拟屏分辨率，从物理屏向右移动进入虚拟屏。现有日志已在虚拟屏坐标范围采样到指针，也采样到它回到物理屏。操作顺序和判断标准见[真机验收步骤](desktop-acceptance.md)。

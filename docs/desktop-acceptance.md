@@ -30,5 +30,6 @@ OFFSTAGE_DOGFOOD_HANDOFF=1 OFFSTAGE_DOGFOOD_RECORD=1 bash scripts/dogfood.sh --r
 - **进程异常退出。** 正常退出正在使用的 offstage 后，运行 `OFFSTAGE_DOGFOOD_APP="$HOME/Applications/offstage.app" bash scripts/dogfood.sh --crash-recovery`。脚本只强制退出它以独立控制目录启动的实例，记录重启前 macOS 对测试窗口的处理，再验证位置记录恢复原位和再次建屏。
 - **登录自启。** 在安装版菜单开启「登录时启动」，核对 macOS 登录项状态。下次实际登录后记录 `offstage status`，确认宿主进程和虚拟屏已就绪。
 - **分辨率。** 清空虚拟屏上的任务并停止录屏。执行 `swift scripts/check-resolution.swift "$(swift build --show-bin-path)/offstage"`。脚本用 Core Graphics 切换虚拟屏分辨率、截图并恢复原模式，核对物理屏状态。系统设置的「显示器」界面另需实际操作一次。
-- **睡眠与外接屏。** 改变前后记录 `offstage status`、`offstage windows` 和 `system_profiler SPDisplaysDataType -json`，核对显示器拓扑。睡眠唤醒后验证截图和搬运。拔出原外接屏后取回该屏送出的测试窗口，确认落在物理主屏可见区域。
+- **睡眠唤醒。** 睡眠前将宿主 PID、`offstage status`、显示器拓扑和 `sysctl kern.sleeptime kern.waketime` 输出保存在本机。操作者从苹果菜单睡眠，唤醒联网后再检查。对照两次状态和电源时间，确认确实发生了睡眠与唤醒，再测试截图与 `bash scripts/dogfood.sh --reuse-display`。
+- **外接屏。** 拔插前后记录 `offstage status`、`offstage windows` 和 `system_profiler SPDisplaysDataType -json`，核对显示器拓扑。拔出原外接屏后取回从该屏送出的测试窗口，确认落在物理主屏可见区域。
 - **光标跨边缘。** 在物理屏靠近虚拟屏的一边慢慢移动光标。记录进入虚拟屏、回到物理屏的实际行为和显示器排列，用结果确定默认摆位。
