@@ -52,6 +52,16 @@
 - AppKit 会把窗口原点对齐到设备半像素。测试先 `setFrameOrigin`，再读 `window.frame.origin` 作为断言基准，直接断言请求值会在 .5 处失败。
 - 浮窗测试要运行真实 `NSApplication`，且只在显式开启时跑：`OFFSTAGE_TEST_FLOATING_PREVIEW=1 swift test`。它断言前台应用 PID 不变，所以被测试的菜单栏进程不能自己激活。
 
+## 菜单栏图标与外观面板
+
+- `MenuBarIcon` 用 `NSImage(size:flipped:true)` 的画布回调手绘 template 图像，`isTemplate = true` 交给系统适配浅色和深色菜单栏。状态项用 `NSStatusItem.squareLength`，图标模板仍是 18 pt 见方。
+- 直接按 18 pt 画满会显得比旁边系统图标小。现做法是把图案整体放大 `1.12` 并居中：`context.translateBy(offset, offset)` 后 `scaleBy`。描边宽度要除以同一比例（`1.25 / artworkScale`），否则放大时线会跟着变粗。
+- 判断「看起来小」用像素证据而不是目测。把图标画进 `CGContext`（2x），扫 alpha ≥128 的包围盒，得到实际图案尺寸。当前细线 28×26 px、实心 27×26 px，画布 36×36 px。改比例后复跑这个方法再定值。
+- 样式选择存 `UserDefaults` 的 `menuBarIcon`，枚举 rawValue 即持久化值。切换走回调直接换 `statusItem.button.image`，不做重启提示。
+- `PermissionPanel` 分为「系统权限」和「菜单栏图标」两块。每组是一个 `NSBox(boxType: .custom)` 圆角容器，行间用 `NSBox(boxType: .separator)`，组标题与组间距大于行内间距。面板构造时先 `refresh()` 一次，离屏渲染和打开显示都靠它填状态。
+- 已授权时隐藏授权按钮、显示对勾，未授权时隐藏对勾。这样同一行只有一种操作，不会出现「已允许」这种伪按钮。
+- 想在不打扰桌面的情况下看面板实际排版，用 AppKit 离屏渲染：构造窗口后不 `orderFront`，`contentView.cacheDisplay(in:to:)` 写 PNG，分别设 `NSAppearance(aqua)` 和 `.darkAqua` 各出一张。截图背景默认透明，要先在同一个 `NSGraphicsContext` 里铺 `NSColor.windowBackgroundColor`。这种临时快照适合一次性验收，不要留在测试里。
+
 ## Agent 就绪与交接
 
 - `status.active` 由 `display` 推导，`Displays.info` 在 `creating` 期间返回 nil。否则建屏一开始就能读到 active，Agent 会立刻搬窗，而角点还没应用。
@@ -64,6 +74,8 @@
 - `scripts/build-app.sh` 同时把 `offstage` 复制进 `Contents/MacOS`，Homebrew cask 的 `binary` 指向它。`OFFSTAGE_BUILD_CONFIGURATION=release` 切 release 构建，`OFFSTAGE_DISTRIBUTION=1` 追加 `--options runtime --timestamp`。先签内部 CLI 再签 bundle。
 - 本机更新只用 `Apple Development` 身份。替换前必须比对 `codesign -d -r-` 的 designated requirement，一致才保住两项 TCC 授权。流程见 [status](status.md)。
 - 本机安装版的 CLI 在 `~/Applications/offstage.app/Contents/MacOS/offstage`，不走 PATH 也能直接跑。
+- App 图标源图是 `image_gen` 生成的 1254 px PNG，用 `sips -Z` 出 16/32/128/256/512 及 @2x，`iconutil -c icns` 打包成 `Resources/AppIcon.icns`，再由 `Info.plist` 的 `CFBundleIconFile` 引用、`build-app.sh` 复制到 `Contents/Resources`。源图只在 `~/.pi/agent/generated_images/` 下，属临时产物，改图标要重新生成。
+- 预览 README 不必等 GitHub：`bun -e 'Bun.markdown.html(await Bun.file("README.md").text())'` 转 HTML，Playwright 拦截一个假域名把相对图片路径喂回去，再截图看首屏。
 
 ## Swift 与包结构
 

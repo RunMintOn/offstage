@@ -49,3 +49,15 @@ bash scripts/package-release.sh
 4. 在干净的 Apple Silicon 环境运行安装命令。打开 App 并授权，确认可正常启用虚拟屏。接着从 PATH 运行 `offstage status`、搬入测试窗口并截图取回。升级前从菜单正常退出，再运行 `brew upgrade --cask offstage`。
 
 当前本机有 `Apple Development` 证书。正式包、公证和发布需要 Developer ID、钥匙串 profile 以及两个 GitHub 仓库地址。
+
+## GitHub 仓库
+
+源码已公开在 https://github.com/RunMintOn/offstage ，默认分支 `main`，推送用 `git push origin main`。
+
+- 描述：A hidden second display for macOS agents: move a window onto it, preview, record, and hand it back.
+- topics：`accessibility ai-agent cli computer-use desktop-automation macos menu-bar screen-capture-kit swift virtual-display`。设置命令是 `gh api -X PUT repos/RunMintOn/offstage/topics -f 'names[]=macos' …`，`names[]` 必须逐个 `-f` 传，不能逗号分隔。
+- `gh repo view --json` 里 topics 字段叫 `repositoryTopics`，写成 `topics` 会报 unknown field。
+- GitHub 的仓库社交预览图只能在网页设置里上传，API 不支持，别在脚本里找这个入口。
+- **没有 LICENSE 文件**，需要用户选定后再补。第三方声明在 [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md)。
+- 安装包不含 Skill。用户要手动把 `skills/offstage/SKILL.md` 复制到 Agent 的 skills 目录，步骤写在 [README](../README.md) 的「Agent Skill」小节。
+- 尚未打 tag 或建 Release，等 Developer ID 签名和公证就绪后按上面流程做 `v0.1.0`。

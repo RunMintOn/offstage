@@ -13,6 +13,7 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 | 检查 | 结果 |
 | --- | --- |
 | `swift test` | 通过。验证单屏四个角点、错位多屏的外侧角点、窗口交接，以及权限与外观面板的菜单栏图标选项即时通知并保存。权限与外观面板用 AppKit 离屏查看浅色和深色。 |
+| 菜单栏图标尺寸 | 用 CGContext 扫 alpha 包围盒，确认 18 pt 画布下图案为 28×26 px（细线）与 27×26 px（实心），@2x 约 13 pt，与相邻系统图标观感相当。放大比例和描边补偿见[实现要点](implementation-notes.md)。 |
 | `OFFSTAGE_TEST_FLOATING_PREVIEW=1 swift test` | 通过。AppKit 浮窗打开后保持原前台应用，关闭按钮和菜单开关走同一关闭流程，改变原生窗口位置后再打开能恢复坐标。此测试打开真实浮窗，用 AppKit 设置位置。实体鼠标拖动、切换 Space 和实时画面刷新仍待现场复核。强制取回覆盖迟到凭证与失败后重试。 |
 | `OFFSTAGE_DOGFOOD_HANDOFF=1 bash scripts/dogfood.sh --reuse-display` | 更新后的签名安装版通过。操作登记同时返回经过实际位置核对的窗口 ID、PID 和虚拟屏 ID。正常交接、恢复和弹窗阻塞通过。产物在 `/tmp/offstage-dogfood.Hp0R77`。 |
 | `bash scripts/package-release.sh --local` | 构建 Apple Silicon 本地 ZIP 和 cask。Homebrew 7 隔离安装和卸载成功，验收了 App 和 CLI 链接。Gatekeeper 拦截了从隔离安装执行的临时签名 CLI。签名与公证后仍需在干净环境验收正式包。 |
