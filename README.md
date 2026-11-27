@@ -16,6 +16,20 @@
 
 打开 `offstage.app`，按面板提示授予辅助功能和屏幕录制权限，然后启用虚拟屏。运行 `offstage status` 检查状态。
 
+### Agent Skill
+
+安装包只包含 App 和 `offstage` 命令，Skill 不会自动安装。把仓库里的 `skills/offstage/SKILL.md` 复制到 Agent 读取 Skill 的目录，例如：
+
+```sh
+mkdir -p ~/.agents/skills/offstage
+cp skills/offstage/SKILL.md ~/.agents/skills/offstage/
+
+mkdir -p ~/.claude/skills/offstage
+cp skills/offstage/SKILL.md ~/.claude/skills/offstage/
+```
+
+按你的 Agent 选择其中一个。规则是 `<你的 skills 目录>/offstage/SKILL.md`，放好后重新打开会话让 Agent 读到。Skill 依赖已安装的 App 和可用的命令行，缺一项时它会先让你打开 `offstage.app`。
+
 ## 本机构建
 
 需要 macOS 15 或更高版本及 Swift 6。运行 `bash scripts/build-app.sh` 构建菜单栏 App。开发时可通过 `OFFSTAGE_SIGN_IDENTITY` 指定本机已有的签名身份。
