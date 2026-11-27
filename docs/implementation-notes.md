@@ -4,7 +4,8 @@
 
 ## 桌面空间模型
 
-- offstage 在同一登录会话里加一块扩展显示器，桌面空间向右延伸。Finder 桌面、Space、Dock、菜单栏和键盘焦点都属于同一个会话，同一个 Finder 桌面图标会出现在两块屏上（真机截图确认）。搬运窗口只改坐标和尺寸，不复制窗口，应用状态和登录态随之保留。
+- offstage 在同一登录会话里加一块扩展显示器，默认放在物理屏布局的左上角。打开 macOS「显示器具有单独空间」时，两块屏可以各自切换 Space。搬运窗口只改坐标和尺寸，应用状态和登录态随同一个窗口保留。
+- 在命令行探针中，先初始化 `NSApplication.shared`，再读 `NSScreen.screensHaveSeparateSpaces`。直接读取曾把本机已经生效的设置误报为关闭。
 - 系统光标共用。offstage 不移动光标、不切换前台应用，但指针越过两屏接缝会进入虚拟屏。所以「用户可以继续工作」的边界是前台应用、键盘焦点和物理屏输入不受影响，不包括指针可能越界。
 - 判断「这块屏上发生了什么」要看 `displayID` 和画面，不要用前台应用推断。前台应用可以在物理屏，窗口却已经搬进虚拟屏。
 
@@ -22,7 +23,7 @@
 - 显示器生命周期绑在持有对象上，进程退出即消失。所以常驻菜单栏进程持有，CLI 只通过 Unix socket 下指令。`--headless` 模式用于无桌面测试。
 - device identity 固定（vendorID/productID/serialNum），避免每次新建身份在 WindowServer/ColorSync 留残留。
 - 建屏后 `sleep 200ms` 等 WindowServer 发布，再核对拓扑：新屏 active 且不在 mirror set，其他物理屏的 bounds、pixels、mirror、main 全部不变。不满足就撤销并报 `display_topology`。
-- 位置用 `CGBeginDisplayConfiguration` + `CGConfigureDisplayOrigin` 放到主屏 `maxX`。默认 1920×1080、60Hz、hiDPI 关闭。
+- 位置用 `CGBeginDisplayConfiguration` + `CGConfigureDisplayOrigin` 应用保存的角点。`DisplayCorner` 先找物理屏布局的最左或最右边，再从共用该边界的物理屏中选最上或最下的真实角点。菜单根据实际坐标显示生效情况。默认 1920×1080、60Hz、hiDPI 关闭。
 - `CGDisplayCopyAllDisplayModes` 公布的模式多于 `DisplayBridge` 里声明的三个：还能看到 640×480、800×600、1024×576、1024×768、1280×960、1344×756、1344×1008、1600×1200 等派生模式。运行中用 `CGDisplaySetDisplayMode` 切换后，宿主读到的新尺寸和 ScreenCaptureKit 截图尺寸都会跟着变。验证入口是 `scripts/check-resolution.swift`，改显示器相关代码后复跑。
 - 建屏是唯一高风险动作（镜像、频限、身份残留）。`Displays.checkCooldown()` 限制 5 秒内重复建屏，重复 `enable` 直接复用现有屏。
 
@@ -66,5 +67,5 @@
 以下是推断或尚未跑过的行为，不要当成已验证事实引用：
 
 - 无打扰的冷启动方式。现用的 `cua.getApp` 已确认会让冷启动的 Chrome 抢前台。已打开的 Chrome 搬入后搜索与 TextEdit 并行打字已通过，详见 [与 Computer Use 组合](computer-use-integration.md)。
-- 从物理屏向右移动指针进入虚拟屏、外接屏拔插，以及在系统设置界面调整虚拟屏分辨率。
+- 实体指针跨角点的行为、外接屏拔插，以及在系统设置界面调整虚拟屏分辨率。
 - 登录项实际登录仍待真机验收。菜单栏悬停、接手编辑后恢复、CLI 交接、工作表阻塞、真实录屏和隔离崩溃恢复已通过。

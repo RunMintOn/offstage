@@ -5,16 +5,29 @@ import OffstageProtocol
 
 @MainActor
 final class Displays {
+    private let cornerKey = "virtualDisplayCorner"
     private var owned: OffstageVirtualDisplay?
     private var lastAttempt: Date?
     private var creating = false
 
     var id: CGDirectDisplayID? { owned?.displayID }
 
+    var preferredCorner: DisplayCorner {
+        get { UserDefaults.standard.string(forKey: cornerKey).flatMap(DisplayCorner.init(rawValue:)) ?? .topLeft }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: cornerKey) }
+    }
+
     var info: DisplayInfo? {
         guard let id, CGDisplayIsActive(id) != 0,
               CGDisplayIsInMirrorSet(id) == 0 else { return nil }
         return Self.info(id)
+    }
+
+    func currentCorner(of display: DisplayInfo) -> DisplayCorner? {
+        let frames = Self.activeFrames(excluding: display.id)
+        return DisplayCorner.allCases.first {
+            $0.origin(for: display.frame.size, beside: frames) == display.frame.origin
+        }
     }
 
     func enable() async throws -> DisplayInfo {
@@ -25,8 +38,8 @@ final class Displays {
         lastAttempt = Date()
 
         let before = Self.topology()
-        let main = CGMainDisplayID()
-        let mainFrame = CGDisplayBounds(main)
+        let frames = Self.activeFrames()
+        let corner = preferredCorner
         guard let display = OffstageVirtualDisplay(name: "offstage") else {
             throw OffstageError("display_unavailable", "macOS 未能建立 offstage 虚拟显示器。")
         }
@@ -36,9 +49,8 @@ final class Displays {
             // WindowServer publishes the new display asynchronously.
             try await Task.sleep(for: .milliseconds(200))
             try assertExtended(id, before: before)
-            let x = before.values.reduce(mainFrame.maxX) { max($0, $1.bounds.maxX) }
-            let origin = CGPoint(x: x, y: mainFrame.minY)
-            if CGDisplayBounds(id).origin != origin {
+            let frame = CGDisplayBounds(id)
+            if let origin = corner.origin(for: frame.size, beside: frames), frame.origin != origin {
                 var config: CGDisplayConfigRef?
                 guard CGBeginDisplayConfiguration(&config) == .success, let config else {
                     throw OffstageError("display_origin", "无法开始设置虚拟屏位置。")
@@ -86,6 +98,10 @@ final class Displays {
 
     static func info(_ id: CGDirectDisplayID) -> DisplayInfo {
         DisplayInfo(id: id, frame: CGDisplayBounds(id), width: CGDisplayPixelsWide(id), height: CGDisplayPixelsHigh(id))
+    }
+
+    private static func activeFrames(excluding excluded: CGDirectDisplayID? = nil) -> [CGRect] {
+        ids().filter { $0 != excluded && CGDisplayIsActive($0) != 0 }.map(CGDisplayBounds)
     }
 
     private struct Topology: Equatable {

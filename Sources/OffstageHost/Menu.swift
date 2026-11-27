@@ -47,7 +47,8 @@ final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        if let display = host.displays.info {
+        let display = host.displays.info
+        if let display {
             heading("虚拟屏 \(display.width)×\(display.height)")
             add("送出当前窗口", #selector(placeFocused))
             let placed = host.listedWindows().filter { $0.displayID == display.id && host.windows.isManaged($0) }
@@ -75,6 +76,7 @@ final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             add("启用虚拟屏", #selector(enable))
         }
+        addDisplayPosition(active: display)
 
         if let lastError { heading(lastError) }
         menu.addItem(.separator())
@@ -116,6 +118,35 @@ final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         parent.submenu = submenu
         menu.addItem(parent)
+    }
+
+    private func addDisplayPosition(active display: DisplayInfo?) {
+        let preferred = host.displays.preferredCorner
+        let parent = NSMenuItem(title: "虚拟屏位置", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        for corner in DisplayCorner.allCases {
+            let entry = NSMenuItem(title: corner.title, action: #selector(selectDisplayCorner(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.representedObject = corner.rawValue
+            entry.state = corner == preferred ? .on : .off
+            submenu.addItem(entry)
+        }
+        if let display {
+            submenu.addItem(.separator())
+            let current = host.displays.currentCorner(of: display)
+            if current != preferred {
+                let title = current.map { "当前位置 · \($0.title)" } ?? "当前位置由 macOS 排列决定"
+                submenu.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: ""))
+            }
+            submenu.addItem(NSMenuItem(title: "更改在下次启用时生效", action: nil, keyEquivalent: ""))
+        }
+        parent.submenu = submenu
+        menu.addItem(parent)
+    }
+
+    @objc private func selectDisplayCorner(_ item: NSMenuItem) {
+        guard let rawValue = item.representedObject as? String, let corner = DisplayCorner(rawValue: rawValue) else { return }
+        host.displays.preferredCorner = corner
     }
 
     private func heading(_ title: String) {

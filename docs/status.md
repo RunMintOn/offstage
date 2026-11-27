@@ -10,7 +10,7 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 
 | 检查 | 结果 |
 | --- | --- |
-| `swift test` | 通过。验证登记中的操作阻止提前搬回、凭证只匹配登记操作、取回失败后仍暂停，以及显式恢复。 |
+| `swift test` | 通过。验证单屏四个角点、错位多屏的外侧角点，以及登记中的操作阻止提前搬回、凭证匹配、取回失败后仍暂停和显式恢复。 |
 | `bash scripts/check-cli.sh` | 隔离运行通过。CLI 能访问后台进程，停用时截图、开始录屏和登记窗口操作返回明确错误。 |
 | `bash scripts/check-display.sh` | macOS 15.7.9、Apple Silicon 真机通过。创建 1920×1080 扩展显示器，物理显示器配置保持原样，结束后虚拟屏移除。 |
 | `bash scripts/dogfood.sh --reuse-display` | 使用已授权的安装版真机通过。测试创建两个窗口，只搬入指定窗口，命中预期截图内容，取回后验证窗口原位置。测试窗口已清理。 |
@@ -24,10 +24,12 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 | 菜单栏悬停、取回和继续 | 操作者确认悬停时看到虚拟屏画面，TextEdit 继续接收输入。同一个 TextEdit 窗口从菜单送出，操作登记期间取回进入 `waiting` 并留在虚拟屏，结束登记后回到物理屏。操作者追加「接手成功」，从菜单继续。Agent 按新 `handoffRevision` 截图，读到修改后的内容。窗口最后归还原位，产物在 `/tmp/offstage-live.jLvATD`。 |
 | 虚拟屏分辨率切换 | `swift scripts/check-resolution.swift "$(swift build --show-bin-path)/offstage"` 使用签名安装版真机通过。同一虚拟屏从 1920×1080 切到 1280×720 后恢复。CLI 状态和两张 PNG 尺寸均正确，物理屏的分辨率、位置、主屏和镜像状态保持原样。 |
 | 睡眠唤醒 | 从苹果菜单睡眠约 9 秒，再通过触控板或键盘从 Deep Idle 唤醒。宿主 PID 和显示器拓扑保持原样，虚拟屏为 1920×1080，两项权限正常。唤醒后全屏截图成功，测试窗口可搬入、截图并取回原位。产物在 `/tmp/offstage-wake.zByufq` 和 `/tmp/offstage-dogfood.v1mC9K`。 |
+| 物理屏切换 Space 时继续操作 | 签名安装版真机通过，已开启「显示器具有单独空间」，offstage 位于内建屏右侧。操作者从桌面 3 切到 4，停留约 18 秒后切回，随后在桌面 3 至 7 间快速切换。日志中 offstage 始终留在自己的 Space。预检点击后，Computer Use 连续 17 次点击同一测试窗口，每次登记操作并截图核对，计数从 1 逐次递增到 18。窗口最终按同一 ID 取回原位。产物在 `/tmp/offstage-spaces-probe/run`。 |
+| 安装版默认角点 | 用原签名替换并启动安装版。虚拟屏为 1920×1080，原点 `(-1920, -1080)`，只在左上角接触内建屏。物理屏配置和两项权限保持原样。 |
 
 ## 安装版与更新
 
-`~/Applications/offstage.app` 已用原签名更新。辅助功能和屏幕录制授权在更新后保留。安装版已包含录屏、网页工作台、交接、悬停预览、登录项和崩溃恢复。
+`~/Applications/offstage.app` 已用原签名更新。辅助功能和屏幕录制授权在更新后保留。安装版已包含四角位置选项、录屏、网页工作台、交接、悬停预览、登录项和崩溃恢复。
 
 更新时先从菜单栏正常退出旧版，让它取回受管理的窗口并释放虚拟屏。在钥匙串选择与现有安装版相同的签名身份，再构建到同一位置。可以用 `codesign -d -r- "$HOME/Applications/offstage.app"` 查看现有签名要求，用 `security find-identity -v -p codesigning` 查找本机身份。
 
@@ -37,9 +39,10 @@ OFFSTAGE_SIGN_IDENTITY="<与安装版相同的签名身份>" \
 bash scripts/build-app.sh
 ```
 
-打开安装版后，`offstage status` 可确认显示器和两项权限，`offstage workbench` 返回本机网页地址。构建和 CLI 用法见 [README](../README.md)。
+重新打开安装版后，用 `offstage status` 确认显示器最终位置和两项权限。建屏初期可能先读到 macOS 自动分配的位置。`offstage workbench` 返回本机网页地址。构建和 CLI 用法见 [README](../README.md)。
 
 ## 接下来
 
+- **光标误入虚拟屏。** 安装版已加入[菜单栏的四角位置选项](pointer-layout.md)，默认左上角，下次启用时生效。菜单切换和实体指针的跨角行为待日常试用。
 - **冷启动。** 组合流程当前应使用已打开的目标窗口。要把冷启动也做到无打扰，需要另行验证 Chrome 的启动方式。
-- **生命周期。** 实际登录、外接屏拔插、在系统设置改虚拟屏分辨率，从物理屏向右移动进入虚拟屏。现有日志已在虚拟屏坐标范围采样到指针，也采样到它回到物理屏。操作顺序和判断标准见[真机验收步骤](desktop-acceptance.md)。
+- **生命周期。** 实际登录、外接屏拔插，以及在系统设置改虚拟屏分辨率。操作顺序和判断标准见[真机验收步骤](desktop-acceptance.md)。
