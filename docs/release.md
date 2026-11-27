@@ -58,6 +58,6 @@ bash scripts/package-release.sh
 - topics：`accessibility ai-agent cli computer-use desktop-automation macos menu-bar screen-capture-kit swift virtual-display`。设置命令是 `gh api -X PUT repos/RunMintOn/offstage/topics -f 'names[]=macos' …`，`names[]` 必须逐个 `-f` 传，不能逗号分隔。
 - `gh repo view --json` 里 topics 字段叫 `repositoryTopics`，写成 `topics` 会报 unknown field。
 - GitHub 的仓库社交预览图只能在网页设置里上传，API 不支持，别在脚本里找这个入口。
-- **没有 LICENSE 文件**，需要用户选定后再补。第三方声明在 [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md)。
+- 许可证是 [MIT](../LICENSE)，版权人写为 RunMintOn。第三方声明在 [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md)。
 - 安装包不含 Skill。用户要手动把 `skills/offstage/SKILL.md` 复制到 Agent 的 skills 目录，步骤写在 [README](../README.md) 的「Agent Skill」小节。
 - 尚未打 tag 或建 Release，等 Developer ID 签名和公证就绪后按上面流程做 `v0.1.0`。

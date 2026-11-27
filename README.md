@@ -87,3 +87,7 @@ bash scripts/check-workbench.sh
 `check-workbench.sh` 检查宿主重启后能否恢复工作台原地址，以及端口被占用时能否换用并保留新地址。它还用测试录像和无头 Chrome 验证回放、按步骤跳转和窄屏布局。它需要 `ffmpeg`，以及本机的 Playwright 或已安装的 `playwright-cli`。
 
 使用 Computer Use 的 Agent 可加载 [offstage Skill](skills/offstage/SKILL.md)。
+
+## 许可
+
+[MIT](LICENSE)。虚拟显示器桥接层参考的 SpaceO 代码许可见 [第三方声明](THIRD_PARTY_NOTICES.md)。
