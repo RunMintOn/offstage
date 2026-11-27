@@ -1,6 +1,8 @@
 # 当前开发状态
 
-[v1 规格](../.scratch/offstage-v1/spec.md)记录完整产品范围。[实现要点与踩坑](implementation-notes.md)记录系统 API 约束。[真机验收步骤](desktop-acceptance.md)记录复跑方式。[与 Computer Use 组合](computer-use-integration.md)记录 `-10005 timeoutReached` 的已知原因。源码已有虚拟屏、按 ID 搬窗和取回、权限面板、截图、录屏、关键步骤和本机网页工作台。已加入菜单栏悬停预览、可选登录自启，以及窗口取回时的等待、暂停和恢复。启动和操作 App 由现有 `37-cua-mcp` 提供，Agent 可加载 [offstage Skill](../skills/offstage/SKILL.md) 串起这些能力。
+[v1 规格](../.scratch/offstage-v1/spec.md)记录完整产品范围。[实现要点与踩坑](implementation-notes.md)记录系统 API 约束。[真机验收步骤](desktop-acceptance.md)记录复跑方式。[与 Computer Use 组合](computer-use-integration.md)记录 `-10005 timeoutReached` 的已知原因。源码已有虚拟屏、按 ID 搬窗和取回、权限面板、截图、录屏、关键步骤和本机网页工作台。菜单栏提供悬停与悬浮预览、登录自启，以及窗口交接与强制取回。启动和操作 App 由现有 `37-cua-mcp` 提供，Agent 可加载 [offstage Skill](../skills/offstage/SKILL.md) 串起这些能力。
+
+[首发改动清单](../.scratch/offstage-v1/todo.md)记录应用改进与待完成的分发步骤。[发布指南](release.md)说明签名、公证和 Homebrew tap。
 
 ## 环境
 
@@ -11,6 +13,9 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 | 检查 | 结果 |
 | --- | --- |
 | `swift test` | 通过。验证单屏四个角点、错位多屏的外侧角点，以及登记中的操作阻止提前搬回、凭证匹配、取回失败后仍暂停和显式恢复。 |
+| `OFFSTAGE_TEST_FLOATING_PREVIEW=1 swift test` | 通过。AppKit 浮窗打开后保持原前台应用，关闭按钮和菜单开关走同一关闭流程，改变原生窗口位置后再打开能恢复坐标。此测试打开真实浮窗，用 AppKit 设置位置。实体鼠标拖动、切换 Space 和实时画面刷新仍待现场复核。强制取回覆盖迟到凭证与失败后重试。 |
+| `OFFSTAGE_DOGFOOD_HANDOFF=1 bash scripts/dogfood.sh --reuse-display` | 更新后的签名安装版通过。操作登记同时返回经过实际位置核对的窗口 ID、PID 和虚拟屏 ID。正常交接、恢复和弹窗阻塞通过。产物在 `/tmp/offstage-dogfood.Hp0R77`。 |
+| `bash scripts/package-release.sh --local` | 构建 Apple Silicon 本地 ZIP 和 cask。Homebrew 7 隔离安装和卸载成功，验收了 App 和 CLI 链接。Gatekeeper 拦截了从隔离安装执行的临时签名 CLI。签名与公证后仍需在干净环境验收正式包。 |
 | `bash scripts/check-cli.sh` | 隔离运行通过。CLI 能访问后台进程，停用时截图、开始录屏和登记窗口操作返回明确错误。 |
 | `bash scripts/check-display.sh` | macOS 15.7.9、Apple Silicon 真机通过。创建 1920×1080 扩展显示器，物理显示器配置保持原样，结束后虚拟屏移除。 |
 | `bash scripts/dogfood.sh --reuse-display` | 使用已授权的安装版真机通过。测试创建两个窗口，只搬入指定窗口，命中预期截图内容，取回后验证窗口原位置。测试窗口已清理。 |
@@ -29,7 +34,7 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 
 ## 安装版与更新
 
-`~/Applications/offstage.app` 已用原签名更新。辅助功能和屏幕录制授权在更新后保留。安装版已包含四角位置选项、录屏、网页工作台、交接、悬停预览、登录项和崩溃恢复。
+`~/Applications/offstage.app` 已用原签名更新。辅助功能和屏幕录制授权在更新后保留。安装版已包含四角位置选项、录屏、网页工作台、交接和强制取回、悬停和悬浮预览、登录项、崩溃恢复及内置 CLI。
 
 更新分两步。先构建到临时路径并与安装版比对签名要求，一致后再停用、退出、替换、启动和核对。
 

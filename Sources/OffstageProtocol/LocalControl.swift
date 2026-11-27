@@ -74,7 +74,7 @@ public enum LocalControl {
         let fd = try newSocket()
         defer { close(fd) }
         guard try withAddress({ connect(fd, $0, $1) }) == 0 else {
-            throw OffstageError("host_unavailable", "无法连接 offstage。请先运行 offstage-host。")
+            throw OffstageError("host_unavailable", "无法连接 offstage。请先打开 offstage.app。")
         }
         try write(request, to: fd)
         return try JSONDecoder().decode(Reply.self, from: readLine(from: fd))

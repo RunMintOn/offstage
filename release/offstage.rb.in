@@ -1,0 +1,17 @@
+cask "offstage" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "@URL@"
+  name "offstage"
+  desc "Virtual display for Mac app automation"
+  homepage "@HOMEPAGE@"
+
+  depends_on arch: :arm64
+  depends_on macos: :sequoia
+
+  app "offstage.app"
+  binary "#{appdir}/offstage.app/Contents/MacOS/offstage"
+
+  caveats "Open offstage.app and grant Accessibility and Screen Recording access. Quit offstage before upgrading or uninstalling."
+end

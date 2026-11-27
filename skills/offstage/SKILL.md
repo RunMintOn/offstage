@@ -1,11 +1,27 @@
 ---
 name: offstage
-description: 使用 offstage CLI 把真实 Mac 应用的指定窗口送到虚拟屏，搭配现有 Computer Use 做测试，完成后取回窗口。
+description: Move, operate, capture, or return Mac app windows on offstage's virtual display. Use for offstage CLI tasks or when a task calls for working in a native Mac app without interrupting the user's physical desktop.
+compatibility: Requires macOS and offstage.app with its CLI. Interacting with an app also requires a GUI tool that can target the intended window.
 ---
 
-1. 运行 `offstage status`，确认辅助功能权限和虚拟屏状态。需要时运行 `offstage enable`。截图和录屏还需要屏幕录制权限。
-2. 用现有 Computer Use 启动应用，再运行 `offstage wait APP` 获取候选窗口。按任务目标选择 ID，保留 `pid` 和 `displayID`。运行 `offstage place --window ID`，以返回的实际位置为准。用户已从菜单栏送入的目标可直接从 `offstage windows` 选取。
-3. 每次使用 Computer Use 都要确认它的目标是该窗口。若接口只按 App 寻址，使用唯一且可确认的窗口。同一 App 有多个无法可靠区分的候选时，停下来说明原因。
-4. 每次调用 Computer Use 前运行 `offstage handoff begin --window ID`，记住返回的 `operation`，并与上一次成功登记的 `handoffRevision` 比较。省略该字段表示还没有接手记录。如果上次以后发生过交接，丢弃旧界面状态，这次调用只读取当前状态。成功登记后调用一次 Computer Use。调用返回后，即使失败也运行 `offstage handoff end --window ID --operation TOKEN`。需要保留进度时，用 `offstage screenshot --window ID -o FILE` 或 `offstage mark "关键步骤"`。
-5. 若返回 `handoff_paused`，或结束登记时的 `handoffs` 含 `waiting` 或 `taken`，检查 `offstage windows` 的当前交接状态。仍在等待或已取回时，暂停操作，说明状态并等用户从菜单栏选「继续 Agent 操作」。继续后用原 ID 和 PID 确认窗口回到虚拟屏，先登记并读取当前应用状态。窗口缺失、移出虚拟屏、阻塞或无法确认目标时，报告原因，附上最近一帧可用画面。
-6. 正常完成后按用户需要运行 `offstage release --window ID`，用返回的实际落点确认取回结果。
+# offstage
+
+offstage moves windows and captures the virtual display. Use your GUI tool to read and interact with an app. For CLI-only tasks, skip GUI registration. Use `offstage --help` for the full command list.
+
+## Start with the right window
+
+1. Run `offstage status`. If the command is missing from `PATH`, use `Contents/MacOS/offstage` inside the installed App. If the host is unavailable, open `offstage.app` or ask the user to open it. For display work, check `active` and enable the display if needed. Check Accessibility for moving and operating windows, Screen Recording for capture, and `displaysHaveSeparateSpaces` if the user needs to switch desktops during the task. Ask the user to grant any required permission in macOS. For a whole-display screenshot, run `offstage screenshot -o FILE` and skip window selection.
+2. Find the target with `offstage windows` or `offstage wait APP --timeout SECONDS`. Prefer a window that is already open. If one needs to be launched and uninterrupted desktop use matters, ask the user to open it first, since launching may take focus. If several windows fit the request, ask which one to use.
+3. Keep the target's window ID and PID. If it is on a physical display, run `offstage place --window ID` and confirm the returned window's `displayID` matches `status.display.id`. Record whether you moved it. Use `offstage screenshot --window ID -o FILE` to capture just that window.
+
+## Register each GUI call
+
+1. Run `offstage handoff begin --window ID` before each GUI call, including a state read. Save `operation`. Check that `windows[0]` matches the intended ID, PID, and virtual display. Confirm that the GUI tool addresses that same window. If the tool targets only an app, proceed only when you can identify its target window unambiguously.
+2. Make one GUI call. Use the first registration to read fresh state. If `handoffRevision` changes between registrations, discard the old GUI state and use this registration for a fresh read. After an input timeout, read the resulting state before deciding whether to repeat the input.
+3. End every successful registration with `offstage handoff end --window ID --operation TOKEN`, even if target verification or the GUI call fails.
+
+## Handle interruptions and finish
+
+- If the user asks to take over, request `offstage handoff take --window ID`. On `handoff_paused`, `operation_mismatch`, or a reply with `waiting` or `taken`, inspect the target's handoff in `offstage windows`. Pause while the user is taking or holding the window. Let the user choose when to resume. Before continuing, confirm the same ID and PID are back on the virtual display and start with a registered state read.
+- If the window is busy, blocked, missing, outside the virtual display, or the GUI tool's target remains ambiguous, stop operating it. Report the specific problem and share the most recent relevant screenshot if available.
+- On completion, return windows you moved with `offstage release --window ID` unless the user asked to keep them there. Leave pre-positioned windows in place unless the user asks for their return. Report where the released window landed and link to any requested artifacts.

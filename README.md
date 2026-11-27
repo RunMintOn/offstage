@@ -4,6 +4,12 @@
 
 [开发状态和下一步](docs/status.md)记录已经验证的行为、安装版更新方式和剩余任务。[实现要点与踩坑](docs/implementation-notes.md)记录改动代码时要看的系统 API 约束和包结构约定。
 
+## 安装
+
+首发支持 Apple Silicon，要求 macOS 15 或更新版本。[发布指南](docs/release.md)记录 Homebrew tap 的准备进度。tap 发布后，一条 `brew install --cask OWNER/offstage/offstage` 会安装菜单栏 App 和 `offstage` 命令，`OWNER` 是 tap 的 GitHub 所有者。
+
+打开 `offstage.app`，按面板提示授予辅助功能和屏幕录制权限，然后启用虚拟屏。运行 `offstage status` 检查状态。
+
 ## 本机构建
 
 需要 macOS 15 或更高版本及 Swift 6。运行 `bash scripts/build-app.sh` 构建菜单栏 App。开发时可通过 `OFFSTAGE_SIGN_IDENTITY` 指定本机已有的签名身份。
@@ -11,7 +17,7 @@
 ```sh
 app="$(bash scripts/build-app.sh)"
 open "$app" --args --inactive --permissions
-export PATH="$(swift build --show-bin-path):$PATH"
+export PATH="$app/Contents/MacOS:$PATH"
 offstage status
 ```
 
@@ -19,13 +25,15 @@ offstage status
 
 首次正常打开 App 并完成授权后，点「启用 offstage」开始使用。用 `--inactive` 打开时可通过 `offstage enable` 启用。用 `offstage windows` 看窗口 ID，用 `offstage place --window ID` 搬入，用 `offstage screenshot -o /tmp/offstage.png` 截取虚拟屏，用 `offstage release --window ID` 取回。`offstage disable` 先取回受管理的窗口再停用虚拟屏。
 
-悬停 offstage 菜单栏图标可看实时缩略图。菜单里的「登录时启动」可以让 macOS 在下次登录时打开 offstage 并准备虚拟屏。
+悬停 offstage 菜单栏图标可看实时缩略图。想持续看画面，从菜单打开「悬浮预览」。可以拖住标题栏移动，关闭后再打开会回到上次位置。菜单里的「登录时启动」可以让 macOS 在下次登录时打开 offstage 并准备虚拟屏。
 
 在菜单栏的「虚拟屏位置」里可以选左上角、右上角、左下角或右下角，默认左上角。虚拟屏放在物理屏布局外侧，只在角点相接。可以选一个避开常用热角的位置。设置会保留，下次启用虚拟屏时生效。
 
 ## 将窗口交给 Agent
 
 从菜单栏「送出当前窗口」，把已有内容的窗口交给 Agent。「取回窗口」会等待该窗口上已登记的操作结束，随后将窗口搬回物理屏。用完后，从「继续 Agent 操作」选回该窗口。Agent 会重新读取窗口状态后再操作。通过命令行可用 `offstage handoff take --window ID` 和 `offstage handoff resume --window ID` 做相同的交接。
+
+Agent 停止后还卡在「等待取回」时，从「强制取回窗口…」选那个窗口。需要在使用 Agent 时切换物理屏桌面，可用 `offstage status` 的 `displaysHaveSeparateSpaces` 检查 macOS 设置。
 
 需要连续使用物理屏时，先打开目标窗口再交给 Agent。本机实测 Computer Use 冷启动 Chrome 时，窗口会出现在物理屏并切到前台。已打开的 Chrome 搬入虚拟屏后，用户可在 TextEdit 打字，同时让 Agent 搜索。
 

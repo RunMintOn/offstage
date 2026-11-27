@@ -48,19 +48,20 @@ final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let display = host.displays.info
+        let visible = host.listedWindows()
+        let handoffs = host.handoffs.statuses
         if let display {
             heading("虚拟屏 \(display.width)×\(display.height)")
             add("送出当前窗口", #selector(placeFocused))
-            let placed = host.listedWindows().filter { $0.displayID == display.id && host.windows.isManaged($0) }
-            if !placed.isEmpty {
-                addWindows("取回窗口", windows: placed, action: #selector(take(_:))) { window in
-                    host.handoffs.status(for: window.id)?.state == .waiting ? " · 等待取回" : ""
-                }
-            }
+            let placed = visible.filter { $0.displayID == display.id && host.windows.isManaged($0) }.map(\.id)
+            let waiting = handoffs.filter { $0.state == .waiting }.map(\.window)
+            let takeable = placed + waiting.filter { !placed.contains($0) }
+            addWindows("取回窗口", items: takeable.map { id in
+                (id, windowName(id, in: visible) + (waiting.contains(id) ? " · 等待取回" : ""))
+            }, action: #selector(take(_:)))
             let taken = host.handoffs.takenWindows
-            if !taken.isEmpty {
-                addWindows("继续 Agent 操作", windows: taken, action: #selector(resume(_:))) { _ in " · 已取回" }
-            }
+            addWindows("继续 Agent 操作", items: taken.map { ($0.id, windowName($0.id, in: taken)) },
+                       action: #selector(resume(_:)))
             if let recording = host.recordings.active {
                 let seconds = Int(recording.duration.rounded(.down))
                 switch recording.state {
@@ -76,10 +77,17 @@ final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             add("启用虚拟屏", #selector(enable))
         }
+        let stuck = handoffs.filter { host.handoffs.operation(for: $0.window) != nil }
+        addWindows("强制取回窗口…", items: stuck.map { ($0.window, windowName($0.window, in: visible)) },
+                   action: #selector(recoverHandoff(_:)))
         addDisplayPosition(active: display)
+        if !NSScreen.screensHaveSeparateSpaces { heading("请在系统设置开启「显示器具有单独的空间」") }
 
         if let lastError { heading(lastError) }
         menu.addItem(.separator())
+        if let preview {
+            add("悬浮预览", #selector(toggleFloatingPreview)).state = preview.isFloating ? .on : .off
+        }
         add("打开工作台", #selector(openWorkbench))
         add(Permissions.current.allGranted ? "权限设置…" : "授予权限…", #selector(showPermissions))
         if Bundle.main.bundleURL.pathExtension == "app" {
@@ -95,7 +103,9 @@ final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("退出 offstage", #selector(quit))
     }
 
-    func menuWillOpen(_ menu: NSMenu) { preview?.hide() }
+    func menuWillOpen(_ menu: NSMenu) { preview?.setMenuOpen(true) }
+    func menuDidClose(_ menu: NSMenu) { preview?.setMenuOpen(false) }
+    func applicationDidChangeScreenParameters(_ notification: Notification) { preview?.screenParametersChanged() }
 
     @discardableResult
     private func add(_ title: String, _ action: Selector) -> NSMenuItem {
@@ -105,15 +115,20 @@ final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return entry
     }
 
-    private func addWindows(_ title: String, windows: [WindowInfo], action: Selector,
-                            suffix: (WindowInfo) -> String = { _ in "" }) {
+    private func windowName(_ id: UInt32, in windows: [WindowInfo]) -> String {
+        guard let window = windows.first(where: { $0.id == id }) else { return "窗口 \(id)" }
+        let title = window.title.flatMap { $0.isEmpty ? nil : $0 } ?? "窗口 \(id)"
+        return window.app.isEmpty ? title : "\(window.app) · \(title)"
+    }
+
+    private func addWindows(_ title: String, items: [(UInt32, String)], action: Selector) {
+        guard !items.isEmpty else { return }
         let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         let submenu = NSMenu()
-        for window in windows {
-            let name = window.title ?? "\(window.app) · \(window.id)"
-            let entry = NSMenuItem(title: name + suffix(window), action: action, keyEquivalent: "")
+        for (id, name) in items {
+            let entry = NSMenuItem(title: name, action: action, keyEquivalent: "")
             entry.target = self
-            entry.representedObject = NSNumber(value: window.id)
+            entry.representedObject = NSNumber(value: id)
             submenu.addItem(entry)
         }
         parent.submenu = submenu
@@ -179,6 +194,24 @@ final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func take(_ item: NSMenuItem) { handoff(.handoffTake, item: item) }
     @objc private func resume(_ item: NSMenuItem) { handoff(.handoffResume, item: item) }
+    @objc private func recoverHandoff(_ item: NSMenuItem) {
+        guard let id = (item.representedObject as? NSNumber)?.uint32Value,
+              let token = host.handoffs.operation(for: id) else { return }
+        let alert = NSAlert()
+        alert.messageText = "强制取回「\(item.title)」？"
+        alert.informativeText = "请先停止仍在操作这个窗口的 Agent。确认后，offstage 会结束该操作的登记并立即取回窗口。"
+        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: "强制取回")
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        do {
+            try host.recoverHandoff(id, token: token)
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    @objc private func toggleFloatingPreview() { preview?.toggleFloating() }
     @objc private func enable() { Task { await run(Request(.enable)) } }
     @objc private func disable() { Task { await run(Request(.disable)) } }
     @objc private func startRecording() { Task { await run(Request(.recordStart)) } }

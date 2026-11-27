@@ -15,6 +15,14 @@ final class Handoffs {
             case .taken: .taken
             }
         }
+
+        var token: UUID? {
+            switch self {
+            case .operating(let token): token
+            case .waiting(let token): token
+            case .taken: nil
+            }
+        }
     }
 
     private var phases: [UInt32: Phase] = [:]
@@ -28,12 +36,7 @@ final class Handoffs {
         }
     }
     var operating: Bool {
-        phases.values.contains {
-            switch $0 {
-            case .operating, .waiting(.some): true
-            default: false
-            }
-        }
+        phases.values.contains { $0.token != nil }
     }
 
     func status(for id: UInt32) -> WindowHandoff? {
@@ -41,6 +44,7 @@ final class Handoffs {
     }
 
     func revision(for id: UInt32) -> UUID? { revisions[id] }
+    func operation(for id: UInt32) -> UUID? { phases[id]?.token }
 
     func requireReady(_ id: UInt32) throws {
         switch phases[id] {
@@ -52,12 +56,14 @@ final class Handoffs {
         }
     }
 
-    func begin(_ id: UInt32, validate: () throws -> Void = {}) throws -> UUID {
+    func begin(_ id: UInt32) throws -> UUID { try begin(id) {}.0 }
+
+    func begin<T>(_ id: UInt32, validate: () throws -> T) throws -> (UUID, T) {
         try requireReady(id)
-        try validate()
+        let target = try validate()
         let token = UUID()
         phases[id] = .operating(token)
-        return token
+        return (token, target)
     }
 
     @discardableResult
@@ -89,6 +95,14 @@ final class Handoffs {
             if window == nil { revisions[id] = nil }
             return window
         }
+    }
+
+    func recover(_ id: UInt32, token: UUID, release: (UInt32) throws -> WindowInfo?) throws -> WindowInfo? {
+        guard operation(for: id) == token else {
+            throw OffstageError("operation_mismatch", "窗口 \(id) 的操作已变化，请重新查看交接状态。")
+        }
+        phases[id] = .waiting(nil)
+        return try take(id, release: release)
     }
 
     func resume(_ id: UInt32, place: (WindowInfo) throws -> WindowInfo) throws -> WindowInfo {

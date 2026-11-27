@@ -15,7 +15,8 @@ for ((i=0; i<40; i++)); do
 done
 
 "$bin/offstage" status >"$OFFSTAGE_RUNTIME_DIR/status.json"
-jq -e '.active == false and .ok == true' "$OFFSTAGE_RUNTIME_DIR/status.json" >/dev/null
+jq -e '.active == false and .ok == true and (.displaysHaveSeparateSpaces | type == "boolean")' \
+  "$OFFSTAGE_RUNTIME_DIR/status.json" >/dev/null
 
 if "$bin/offstage" screenshot -o "$OFFSTAGE_RUNTIME_DIR/frame.png" >"$OFFSTAGE_RUNTIME_DIR/error.json"; then
   echo 'screenshot succeeded without an active virtual display' >&2

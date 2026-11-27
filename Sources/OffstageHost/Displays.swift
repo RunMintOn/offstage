@@ -8,7 +8,7 @@ final class Displays {
     private let cornerKey = "virtualDisplayCorner"
     private var owned: OffstageVirtualDisplay?
     private var lastAttempt: Date?
-    private var creating = false
+    private(set) var creating = false
 
     var id: CGDirectDisplayID? { owned?.displayID }
 
@@ -18,6 +18,10 @@ final class Displays {
     }
 
     var info: DisplayInfo? {
+        creating ? nil : onlineInfo
+    }
+
+    private var onlineInfo: DisplayInfo? {
         guard let id, CGDisplayIsActive(id) != 0,
               CGDisplayIsInMirrorSet(id) == 0 else { return nil }
         return Self.info(id)
@@ -83,7 +87,7 @@ final class Displays {
     }
 
     private func assertExtended(_ id: CGDirectDisplayID, before: [CGDirectDisplayID: Topology]) throws {
-        guard info != nil, Self.topology().filter({ $0.key != id }) == before else {
+        guard onlineInfo != nil, Self.topology().filter({ $0.key != id }) == before else {
             throw OffstageError("display_topology", "虚拟屏未能以扩展模式加入，或物理屏布局发生变化。")
         }
     }

@@ -169,6 +169,9 @@ fi
 if [[ "${OFFSTAGE_DOGFOOD_HANDOFF:-}" == 1 ]]; then
   "$cli" handoff begin --window "$first" >"$run/handoff-begin.json"
   operation="$(jq -er '.operation' "$run/handoff-begin.json")"
+  jq -e --argjson id "$first" --argjson pid "$fixture" --argjson display "$display" '
+    .windows | length == 1 and .[0].id == $id and .[0].pid == $pid and .[0].displayID == $display
+  ' "$run/handoff-begin.json" >/dev/null
   "$cli" handoff take --window "$first" >"$run/handoff-wait.json"
   jq -e '.handoffs[0].state == "waiting" and .windows == []' "$run/handoff-wait.json" >/dev/null
   fixture_windows >"$run/handoff-still-placed.json"

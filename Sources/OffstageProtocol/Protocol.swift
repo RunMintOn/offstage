@@ -123,6 +123,7 @@ public struct Reply: Codable, Sendable {
     public var error: OffstageError?
     public var active: Bool?
     public var display: DisplayInfo?
+    public var displaysHaveSeparateSpaces: Bool?
     public var permissions: Permissions?
     public var windows: [WindowInfo]?
     public var path: String?

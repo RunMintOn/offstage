@@ -19,8 +19,9 @@ final class Host {
             switch request.command {
             case .status:
                 var reply = Reply()
-                reply.active = displays.info != nil
                 reply.display = displays.info
+                reply.active = reply.display != nil
+                reply.displaysHaveSeparateSpaces = NSScreen.screensHaveSeparateSpaces
                 reply.permissions = .current
                 reply.recording = recordings.active
                 return reply
@@ -102,10 +103,12 @@ final class Host {
             case .handoffBegin:
                 try requireRunning()
                 let id = try required(request.window)
-                var reply = Reply()
-                reply.operation = try handoffs.begin(id) {
+                let (operation, window) = try handoffs.begin(id) {
                     try windows.checkOperationTarget(id, on: activeDisplay())
                 }
+                var reply = Reply()
+                reply.operation = operation
+                reply.windows = [window]
                 reply.handoffRevision = handoffs.revision(for: id)
                 return reply
             case .handoffEnd:
@@ -174,6 +177,7 @@ final class Host {
     }
 
     func activeDisplay() throws -> DisplayInfo {
+        if displays.creating { throw OffstageError("display_busy", "虚拟屏正在建立。") }
         guard let display = displays.info else {
             throw OffstageError("display_inactive", "请先启用 offstage 虚拟显示器。")
         }
@@ -197,6 +201,11 @@ final class Host {
         return visible
     }
 
+    func recoverHandoff(_ id: UInt32, token: UUID) throws {
+        try requireRunning()
+        _ = try handoffs.recover(id, token: token, release: returnWindow)
+    }
+
     private func returnWindow(_ id: UInt32) throws -> WindowInfo? {
         try windows.release(id, avoiding: displays.id)
     }
@@ -210,7 +219,9 @@ final class Host {
     }
 
     private func requireRunning() throws {
-        guard !stopping else { throw OffstageError("display_busy", "虚拟屏正在停用或重建。") }
+        guard !stopping, !displays.creating else {
+            throw OffstageError("display_busy", "虚拟屏正在建立、停用或重建。")
+        }
     }
 
     private func required<T>(_ argument: T?) throws -> T {

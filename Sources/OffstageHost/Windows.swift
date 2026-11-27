@@ -57,7 +57,7 @@ final class Windows {
         catch { return true }
     }
 
-    func checkOperationTarget(_ id: UInt32, on display: DisplayInfo) throws {
+    func checkOperationTarget(_ id: UInt32, on display: DisplayInfo) throws -> WindowInfo {
         guard let window = list().first(where: { $0.id == id }) else {
             throw OffstageError("window_missing", "目标窗口 \(id) 已关闭或不可见。")
         }
@@ -81,6 +81,7 @@ final class Windows {
         guard !hasSheet, !hasModal else {
             throw OffstageError("window_blocked", "应用有阻塞的弹窗或工作表，请由用户接手处理。")
         }
+        return windowInfo(window, frame: current, display: display.id, element: element)
     }
 
     func focused() throws -> WindowInfo {
