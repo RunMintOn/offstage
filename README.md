@@ -43,6 +43,8 @@ Agent 停止后还卡在「等待取回」时，从「强制取回窗口…」�
 
 从菜单栏选「打开工作台」，查看虚拟屏实时画面和最近录屏。选一段录像，再点关键步骤，可以跳到对应时间并打开完整截图。`offstage workbench` 返回本机访问地址，适合脚本使用。
 
+首次打开工作台后，offstage 会记住端口。重启 App 后，原标签页会自动重连。如果菜单提示端口被占用，再选一次「打开工作台」即可换用新地址。
+
 ## 开发时自用
 
 ```sh
@@ -58,6 +60,6 @@ bash scripts/check-workbench.sh
 
 设置 `OFFSTAGE_DOGFOOD_HANDOFF=1` 验证交接。设置 `OFFSTAGE_DOGFOOD_RECORD=1` 验证网页实时预览、真实 MP4 和关键步骤跳转。支持用 `--crash-recovery` 在隔离实例测试进程异常退出和恢复。[真机验收步骤](docs/desktop-acceptance.md)包括 Chrome 并行输入、录屏、菜单栏和显示器生命周期。
 
-`check-workbench.sh` 用测试录像和无头 Chrome 验证回放、按步骤跳转和窄屏布局。它需要 `ffmpeg`，以及本机的 Playwright 或已安装的 `playwright-cli`。
+`check-workbench.sh` 检查宿主重启后能否恢复工作台原地址，以及端口被占用时能否换用并保留新地址。它还用测试录像和无头 Chrome 验证回放、按步骤跳转和窄屏布局。它需要 `ffmpeg`，以及本机的 Playwright 或已安装的 `playwright-cli`。
 
 使用 Computer Use 的 Agent 可加载 [offstage Skill](skills/offstage/SKILL.md)。

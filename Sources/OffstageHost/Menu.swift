@@ -88,6 +88,7 @@ final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let preview {
             add("悬浮预览", #selector(toggleFloatingPreview)).state = preview.isFloating ? .on : .off
         }
+        if host.workbenchPortInUse { heading("工作台端口被占用，请重新打开工作台。") }
         add("打开工作台", #selector(openWorkbench))
         add(Permissions.current.allGranted ? "权限设置…" : "授予权限…", #selector(showPermissions))
         if Bundle.main.bundleURL.pathExtension == "app" {

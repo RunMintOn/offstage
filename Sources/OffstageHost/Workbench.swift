@@ -1,10 +1,14 @@
 import Foundation
+import Network
 import OffstageProtocol
 
 @MainActor
 final class Workbench {
     private let displays: Displays
     private let recordings: Recordings
+    private let portFile = LocalControl.directory.appending(path: "workbench-port")
+    private var savedPort: UInt16?
+    private(set) var portInUse = false
     private var server: WorkbenchServer?
     private var opening: Task<URL, any Error>?
     private var address: URL?
@@ -13,22 +17,49 @@ final class Workbench {
     init(displays: Displays, recordings: Recordings) {
         self.displays = displays
         self.recordings = recordings
+        savedPort = (try? String(contentsOf: portFile, encoding: .utf8)).flatMap(UInt16.init)
+    }
+
+    func restore() async {
+        guard let savedPort else { return }
+        _ = try? await listen(on: savedPort)
     }
 
     func start() async throws -> URL {
+        let port = portInUse ? nil : savedPort
+        do {
+            return try await listen(on: port)
+        } catch let error as NWError where port != nil && error == .posix(.EADDRINUSE) {
+            return try await listen(on: nil)
+        }
+    }
+
+    private func listen(on port: UInt16?) async throws -> URL {
         if let address { return address }
         if let opening { return try await opening.value }
-        let newServer = try WorkbenchServer { [weak self] path in
-            guard let self else { return .text("503 Service Unavailable", "offstage 已退出。") }
-            return await self.route(path)
+        let task = Task {
+            defer { opening = nil }
+            do {
+                let newServer = try WorkbenchServer(port: port) { [weak self] path in
+                    guard let self else { return .text("503 Service Unavailable", "offstage 已退出。") }
+                    return await self.route(path)
+                }
+                let endpoint = try await newServer.start()
+                if savedPort != endpoint.port {
+                    try String(endpoint.port).write(to: portFile, atomically: true, encoding: .utf8)
+                    savedPort = endpoint.port
+                }
+                server = newServer
+                address = endpoint.url
+                portInUse = false
+                return endpoint.url
+            } catch let error as NWError where port != nil && error == .posix(.EADDRINUSE) {
+                portInUse = true
+                throw error
+            }
         }
-        let task = Task { try await newServer.start() }
         opening = task
-        defer { opening = nil }
-        let url = try await task.value
-        server = newServer
-        address = url
-        return url
+        return try await task.value
     }
 
     private func route(_ path: String) async -> WebResponse {

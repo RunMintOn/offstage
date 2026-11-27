@@ -79,7 +79,8 @@
 - 录制状态机在 `Recordings`：`starting → recording → finishing → saved`，异常走 `interrupted` 并写 `recording.json`，下次 `recent()` 会把残留的进行中记录标成 `interrupted`。
 - 关键步骤 `offstage mark` 截一张虚拟屏 PNG，带 `videoOffset`（录制中）或仅时间（未录制）。
 - 真机短录像的 `SCRecordingOutput.recordedDuration` 在录制中可能仍为 0。关键步骤从录制启动回调起用单调时钟计时。保存后读取 MP4 的实际时长，将超出媒体结束的时间限制到末尾附近。
-- 网页服务绑 `127.0.0.1` 随机端口，校验 `Host` 头与 `Sec-Fetch-Site`，媒体支持 `Range` 供 `<video>` 拖动，响应带 CSP 和 `nosniff`。
+- 网页服务首次打开时绑定 `127.0.0.1` 的系统分配端口，保存在 `LocalControl.directory` 下的 `workbench-port`。启动宿主时尝试恢复该端口，标签页按原地址轮询重连。遇到 `EADDRINUSE` 时，菜单显示提示，用户显式打开工作台才申请并保存新端口。`OFFSTAGE_RUNTIME_DIR` 让隔离实例拥有自己的端口记录。
+- 网页服务校验 `Host` 头与 `Sec-Fetch-Site`，媒体支持 `Range` 供 `<video>` 拖动，响应带 CSP 和 `nosniff`。
 - 实时预览用 `SCScreenshotManager` 单帧轮询（约 650ms），标签页隐藏时停；并发请求复用同一个 `Task`。
 - 工作台验收用合成 MP4（ffmpeg 生成）+ 无头 Chrome。Playwright 库通过 `playwright-cli` 的真实入口 `createRequire` 复用，不额外装依赖。
 

@@ -14,6 +14,10 @@ final class Host {
 
     init() { recoveryPending = windows.hasManagedWindows }
 
+    var workbenchPortInUse: Bool { workbench.portInUse }
+
+    func restoreWorkbench() async { await workbench.restore() }
+
     func handle(_ request: Request) async -> Reply {
         do {
             switch request.command {
@@ -249,6 +253,7 @@ struct HostMain {
                 }
             }
             terminate.resume()
+            Task { await host.restoreWorkbench() }
 
             withExtendedLifetime((server, terminate)) {
                 if CommandLine.arguments.contains("--headless") {

@@ -21,7 +21,7 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 | `bash scripts/dogfood.sh --reuse-display` | 使用已授权的安装版真机通过。测试创建两个窗口，只搬入指定窗口，命中预期截图内容，取回后验证窗口原位置。测试窗口已清理。 |
 | `OFFSTAGE_DOGFOOD_RECORD=1 OFFSTAGE_DOGFOOD_HANDOFF=1 bash scripts/dogfood.sh --reuse-display` | 签名安装版真机通过。两个窗口的搬运和交接、实时预览蓝绿变化、MP4、关键步骤截图及实际视频帧均通过。真实 AppKit 工作表打开时，`handoff begin` 返回 `window_blocked`，关闭后恢复。产物在 `/tmp/offstage-dogfood.dIwaKl`。 |
 | `OFFSTAGE_DOGFOOD_APP="$HOME/Applications/offstage.app" bash scripts/dogfood.sh --crash-recovery` | 隔离真机通过。直接结束宿主后，测试窗口暂时消失。重启后重建虚拟屏，同一窗口恢复到物理屏原位。产物在 `/tmp/offstage-dogfood.SktSIq`。 |
-| `bash scripts/check-workbench.sh` | 通过。无头 Chrome 使用测试录像验证回放和关键步骤跳转，检查了宽屏与窄屏布局。也用打包后的 App 验证了资源加载。 |
+| `bash scripts/check-workbench.sh` | 通过。隔离宿主重启后，原地址无需再调用 CLI 即可访问。端口被占用时显式打开获得新地址，再重启仍保留。无头 Chrome 验证了回放、关键步骤跳转和窄屏布局。 |
 | Chrome 与 Computer Use | 结束三个同名无界面 Chrome 实例后，同一 Pi 连接的 `cua.getApp("com.google.Chrome")` 从 `-10005: timeoutReached` 变为 2.2 秒返回窗口。排查方法见 [与 Computer Use 组合](computer-use-integration.md)。产物在 `/tmp/offstage-chrome-clean.sQeWFg`，更早的对照在 `/tmp/offstage-chrome.bKxtn1`。 |
 | 虚拟屏 Chrome 搜索 | 在已打开的 Chrome 上通过。完整 AX 树包含地址栏。通过 `super+l`、`typeText`、`Return` 提交本地查询及 Google 搜索 `macOS ScreenCaptureKit`，读取 Apple Developer 文档结果。真实搜索的搬运和输入阶段未采样到前台切换，地址栏聚焦至读取结果期间未采样到光标移动。浏览器回到原新标签页并取回物理屏。产物在 `/tmp/offstage-v1-accept.7Knt14`。 |
 | Chrome 冷启动 | 无同名实例时，`cua.getApp` 成功启动 Chrome，但 Chrome 窗口直接出现在物理屏上，并从 TextEdit 抢走前台。系统激活事件和现场截图都确认了这一点。日志见 `/tmp/offstage-live.jLvATD/desktop.tsv`。 |
@@ -34,7 +34,7 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 
 ## 安装版与更新
 
-`~/Applications/offstage.app` 已用原签名更新。辅助功能和屏幕录制授权在更新后保留。安装版已包含四角位置选项、录屏、网页工作台、交接和强制取回、悬停和悬浮预览、登录项、崩溃恢复及内置 CLI。
+`~/Applications/offstage.app` 已用原签名更新。辅助功能和屏幕录制授权在更新后保留。安装版已包含四角位置选项、录屏、网页工作台、交接和强制取回、悬停和悬浮预览、登录项、崩溃恢复及内置 CLI。工作台已写入端口记录，更新后核对了工作台接口读到的虚拟屏 ID 与 CLI 一致。
 
 更新分两步。先构建到临时路径并与安装版比对签名要求，一致后再停用、退出、替换、启动和核对。
 

@@ -7,9 +7,10 @@ final class WorkbenchServer: Sendable {
     private let listener: NWListener
     private let queue = DispatchQueue(label: "offstage.workbench")
 
-    init(route: @escaping @Sendable (String) async -> WebResponse) throws {
+    init(port: UInt16?, route: @escaping @Sendable (String) async -> WebResponse) throws {
         let parameters = NWParameters.tcp
-        parameters.requiredLocalEndpoint = .hostPort(host: NWEndpoint.Host(loopback), port: .any)
+        parameters.requiredLocalEndpoint = .hostPort(host: NWEndpoint.Host(loopback),
+                                                     port: port.flatMap(NWEndpoint.Port.init(rawValue:)) ?? .any)
         listener = try NWListener(using: parameters)
         let listener = self.listener
         let queue = self.queue
@@ -22,7 +23,7 @@ final class WorkbenchServer: Sendable {
 
     deinit { listener.cancel() }
 
-    func start() async throws -> URL {
+    func start() async throws -> (url: URL, port: UInt16) {
         try await withCheckedThrowingContinuation { ready in
             listener.stateUpdateHandler = { [weak listener] state in
                 switch state {
@@ -32,7 +33,7 @@ final class WorkbenchServer: Sendable {
                         return
                     }
                     listener.stateUpdateHandler = nil
-                    ready.resume(returning: URL(string: "http://\(loopback):\(port.rawValue)")!)
+                    ready.resume(returning: (URL(string: "http://\(loopback):\(port.rawValue)")!, port.rawValue))
                 case .failed(let error), .waiting(let error):
                     listener?.stateUpdateHandler = nil
                     listener?.cancel()
