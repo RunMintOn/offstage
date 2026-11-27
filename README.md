@@ -1,8 +1,14 @@
-# offstage
-
-给当前 macOS 登录会话多一块虚拟显示器。通过 CLI 把指定窗口搬进去、截图，再带着当前内容取回。应用启动和操作可搭配现有 Computer Use。
-
-[开发状态和下一步](docs/status.md)记录已经验证的行为、安装版更新方式和剩余任务。[实现要点与踩坑](docs/implementation-notes.md)记录改动代码时要看的系统 API 约束和包结构约定。
+<div align="center">
+  <img src="docs/assets/offstage-icon.png" width="128" height="128" alt="">
+  <h1>offstage</h1>
+  <p><strong>给 Agent 一块虚拟屏，你照常用 Mac。</strong></p>
+  <p>用 CLI 把指定窗口送到虚拟屏，随时预览、录屏或取回。</p>
+  <p>
+    <a href="#安装">安装</a> ·
+    <a href="#本机构建">本机构建</a> ·
+    <a href="skills/offstage/SKILL.md">Agent Skill</a>
+  </p>
+</div>
 
 ## 安装
 
@@ -48,6 +54,8 @@ Agent 停止后还卡在「等待取回」时，从「强制取回窗口…」�
 首次打开工作台后，offstage 会记住端口。重启 App 后，原标签页会自动重连。如果菜单提示端口被占用，再选一次「打开工作台」即可换用新地址。
 
 ## 开发时自用
+
+[开发状态和下一步](docs/status.md)记录已经验证的行为、安装版更新方式和剩余任务。[实现要点与踩坑](docs/implementation-notes.md)记录系统 API 约束和包结构约定。
 
 ```sh
 bash scripts/check-cli.sh

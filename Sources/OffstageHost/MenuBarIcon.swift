@@ -16,8 +16,13 @@ enum MenuBarIcon: String, CaseIterable {
     var title: String { self == .outline ? "细线" : "实心" }
 
     var image: NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+        let side: CGFloat = 18
+        let artworkScale: CGFloat = 1.12
+        let offset = side * (1 - artworkScale) / 2
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
             let context = NSGraphicsContext.current!.cgContext
+            context.translateBy(x: offset, y: offset)
+            context.scaleBy(x: artworkScale, y: artworkScale)
             let path = CGMutablePath()
             switch self {
             case .outline:
@@ -25,7 +30,7 @@ enum MenuBarIcon: String, CaseIterable {
                 Self.addPanel(to: path, [(11.4, 4.55), (14.5, 5.6), (14.5, 12.4), (11.4, 13.45)])
                 context.addPath(path)
                 context.setStrokeColor(gray: 0, alpha: 1)
-                context.setLineWidth(1.25)
+                context.setLineWidth(1.25 / artworkScale)
                 context.setLineJoin(.round)
                 context.strokePath()
             case .solid:
