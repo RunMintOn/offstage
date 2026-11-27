@@ -31,13 +31,24 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 
 `~/Applications/offstage.app` 已用原签名更新。辅助功能和屏幕录制授权在更新后保留。安装版已包含四角位置选项、录屏、网页工作台、交接、悬停预览、登录项和崩溃恢复。
 
-更新时先从菜单栏正常退出旧版，让它取回受管理的窗口并释放虚拟屏。在钥匙串选择与现有安装版相同的签名身份，再构建到同一位置。可以用 `codesign -d -r- "$HOME/Applications/offstage.app"` 查看现有签名要求，用 `security find-identity -v -p codesigning` 查找本机身份。
+更新分两步。先构建到临时路径并与安装版比对签名要求，一致后再停用、退出、替换、启动和核对。
 
 ```sh
-OFFSTAGE_APP_PATH="$HOME/Applications/offstage.app" \
-OFFSTAGE_SIGN_IDENTITY="<与安装版相同的签名身份>" \
-bash scripts/build-app.sh
+identity=$(security find-identity -v -p codesigning | awk '/Apple Development/ { print $2; exit }')
+staged="$(mktemp -d "$PWD/.build/offstage-install.XXXXXX")/offstage.app"
+OFFSTAGE_APP_PATH="$staged" OFFSTAGE_SIGN_IDENTITY="$identity" bash scripts/build-app.sh
+codesign --verify --strict "$staged"
+diff <(codesign -d -r- "$HOME/Applications/offstage.app" 2>&1 | grep '^designated') \
+     <(codesign -d -r- "$staged" 2>&1 | grep '^designated')
 ```
+
+替换前用 `offstage status` 确认无录屏、`offstage windows` 确认没有受管理窗口或交接。用 `offstage disable` 取回窗口，再 `kill -TERM <宿主 PID>`，等进程退出后替换目录并 `open -g`。旧版目录先移到临时路径，核对失败时移回。
+
+核对通过条件是 `offstage status` 显示 `.active`、两项权限为 true，且 `.display.frame[0]` 等于所选角点。物理屏的 bounds、像素、主屏和镜像状态应与替换前一致。
+
+- 刚启动时 `status` 可能仍报告 macOS 自动分配的原点 `(1728, 0)`，等 1 到 2 秒再读。曾因只查一次 `.active` 就判定成功，角点不符而触发回滚。
+- 直接运行二进制 `~/Applications/offstage.app/Contents/MacOS/offstage-host` 时，用 `pgrep -fx <完整路径>` 精确找宿主 PID。
+- 旧目录用 `trash` 删除，保留到核对通过为止。
 
 重新打开安装版后，用 `offstage status` 确认显示器最终位置和两项权限。建屏初期可能先读到 macOS 自动分配的位置。`offstage workbench` 返回本机网页地址。构建和 CLI 用法见 [README](../README.md)。
 
