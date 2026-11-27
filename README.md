@@ -44,7 +44,7 @@ bash scripts/check-workbench.sh
 
 `check-cli.sh` 检查 CLI 与后台进程的连接，以及虚拟屏停用时的截图和录屏结果。`check-display.sh` 验证虚拟显示器可以加入和移除，期间物理显示器配置保持原样。`dogfood.sh` 打开两个测试窗口，验证只搬走指定窗口、截图包含预期画面，以及取回后回到原位。验证命令会打印产物目录。可设置 `OFFSTAGE_DOGFOOD_APP`，让桌面验证复用已授权的 App。
 
-如果安装版正在运行且虚拟屏已启用，可用 `bash scripts/dogfood.sh --reuse-display` 直接验证搬窗和截图。现有虚拟屏会继续运行。
+如果安装版正在运行且虚拟屏已启用，可用 `bash scripts/dogfood.sh --reuse-display` 直接验证搬窗和截图。现有虚拟屏会继续运行。这种方式下 CLI 来自源码构建，宿主和两项权限来自安装版，改完源码不用重装就能验 CLI 行为。
 
 设置 `OFFSTAGE_DOGFOOD_HANDOFF=1` 验证交接。设置 `OFFSTAGE_DOGFOOD_RECORD=1` 验证网页实时预览、真实 MP4 和关键步骤跳转。支持用 `--crash-recovery` 在隔离实例测试进程异常退出和恢复。[真机验收步骤](docs/desktop-acceptance.md)包括 Chrome 并行输入、录屏、菜单栏和显示器生命周期。
 

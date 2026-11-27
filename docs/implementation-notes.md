@@ -2,6 +2,12 @@
 
 适用于 `Sources/OffstageHost`、`Sources/DisplayBridge`、`Sources/OffstageProtocol` 的维护者。环境为 macOS 15.7.9、Apple Silicon、Swift 6.2.4。改代码前先读 `.scratch/offstage-v1/spec.md` 的范围，再看 [当前开发状态](status.md)。
 
+## 桌面空间模型
+
+- offstage 在同一登录会话里加一块扩展显示器，桌面空间向右延伸。Finder 桌面、Space、Dock、菜单栏和键盘焦点都属于同一个会话，同一个 Finder 桌面图标会出现在两块屏上（真机截图确认）。搬运窗口只改坐标和尺寸，不复制窗口，应用状态和登录态随之保留。
+- 系统光标共用。offstage 不移动光标、不切换前台应用，但指针越过两屏接缝会进入虚拟屏。所以「用户可以继续工作」的边界是前台应用、键盘焦点和物理屏输入不受影响，不包括指针可能越界。
+- 判断「这块屏上发生了什么」要看 `displayID` 和画面，不要用前台应用推断。前台应用可以在物理屏，窗口却已经搬进虚拟屏。
+
 ## 权限与签名
 
 - TCC 记录绑定 signing requirement 和 code hash。ad-hoc 签名（`codesign -s -`）每次重编 hash 都变，辅助功能授权随即失效。固定做法：本机证书签名 + 固定安装路径 `~/Applications/offstage.app`，更新时用同一身份重签同一路径。`scripts/build-app.sh` 支持 `OFFSTAGE_APP_PATH` 和 `OFFSTAGE_SIGN_IDENTITY`。
@@ -17,8 +23,8 @@
 - device identity 固定（vendorID/productID/serialNum），避免每次新建身份在 WindowServer/ColorSync 留残留。
 - 建屏后 `sleep 200ms` 等 WindowServer 发布，再核对拓扑：新屏 active 且不在 mirror set，其他物理屏的 bounds、pixels、mirror、main 全部不变。不满足就撤销并报 `display_topology`。
 - 位置用 `CGBeginDisplayConfiguration` + `CGConfigureDisplayOrigin` 放到主屏 `maxX`。默认 1920×1080、60Hz、hiDPI 关闭。
+- `CGDisplayCopyAllDisplayModes` 公布的模式多于 `DisplayBridge` 里声明的三个：还能看到 640×480、800×600、1024×576、1024×768、1280×960、1344×756、1344×1008、1600×1200 等派生模式。运行中用 `CGDisplaySetDisplayMode` 切换后，宿主读到的新尺寸和 ScreenCaptureKit 截图尺寸都会跟着变。验证入口是 `scripts/check-resolution.swift`，改显示器相关代码后复跑。
 - 建屏是唯一高风险动作（镜像、频限、身份残留）。`Displays.checkCooldown()` 限制 5 秒内重复建屏，重复 `enable` 直接复用现有屏。
-- 签名安装版在虚拟屏分辨率变更后会从 Core Graphics 读到新尺寸，ScreenCaptureKit PNG 尺寸随之更新。复跑见 [真机验收](desktop-acceptance.md#显示器和进程生命周期)。
 
 ## 窗口搬运
 
