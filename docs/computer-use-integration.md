@@ -44,5 +44,6 @@
 ## 与其他记录的关系
 
 - 这一条跨项目可复用，也适用于任何「按 bundle ID 解析原生 App」的工具。
+- 本仓库同时存在 `.build/offstage.app` 和安装版时，两者共享 `dev.offstage.mac`。`cua.getApp("dev.offstage.mac")` 会报 Ambiguous 并列出两个路径，改用完整 App 路径调用。测试前先确认取到的是已授权的安装版。
 - offstage 侧的取回、崩溃恢复、录屏坑位见 [实现要点与踩坑](implementation-notes.md)。
 - 验收步骤与本次产物见 [当前开发状态](status.md)、[真机验收](desktop-acceptance.md)。

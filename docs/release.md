@@ -10,6 +10,28 @@ bash scripts/package-release.sh --local
 
 输出到 `.build/releases/`。`-local.zip` 使用临时签名，可在构建目录直接运行 `payload/offstage.app/Contents/MacOS/offstage --help`。生成的 cask 使用本地文件地址。已用 Homebrew 7 在隔离前缀验证安装 App、创建 CLI 链接和卸载。Homebrew 会给本地安装的文件加隔离标记，执行其中临时签名的二进制会触发 macOS「无法验证」弹窗。
 
+## 本机隔离验收
+
+`brew install --cask <本地路径>` 不认路径，会当成 token 去 API 查并报 `No Cask with this name exists`。`brew ruby` 下也取不到调用方的环境变量，参数走 `--` 之后的 `ARGV`。Homebrew 还拒绝以系统临时目录为前缀，所以隔离前缀放在仓库 `.build/`。
+
+```sh
+release="$PWD/.build/releases/v0.1.0.fmn8Wt"
+run="$PWD/.build/offstage-homebrew.check"
+rm -rf "$run" && mkdir -p "$run/prefix/bin" "$run/apps"
+ln -s "$(brew --repository)/bin/brew" "$run/prefix/bin/brew"
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_CACHE="$run/cache" HOMEBREW_LOGS="$run/logs"
+"$run/prefix/bin/brew" ruby -e 'require "cask/installer"; root, release = ARGV.map { |a| Pathname(a) }; cask = Cask::CaskLoader.from_path(release/"offstage.rb", config: Cask::Config.new(explicit: {appdir: root/"apps"})); Cask::Installer.new(cask, require_sha: true).install' -- "$run" "$release"
+[[ "$run/apps/offstage.app/Contents/MacOS/offstage" -ef "$run/prefix/bin/offstage" ]]
+"$run/prefix/bin/offstage" status | jq -e '.ok and .active and .displaysHaveSeparateSpaces'
+"$run/prefix/bin/brew" uninstall --cask offstage
+```
+
+验收断言看 `-ef` 的结果和 `status`，不要只看 brew 的安装成功输出。
+
+### 隔离安装的 Gatekeeper 拦截
+
+本地 cask 装出的文件带 `com.apple.quarantine`，临时签名的可执行文件一启动就被拦，弹"无法验证开发者"。这是预期结果，不要为用户本机开例外。来源确认：`log show --last 5m --style compact --predicate '(process == "syspolicyd" OR process == "CoreServicesUIAgent") AND eventMessage CONTAINS[c] "offstage"'`。隔离验收不要放到 `/Applications`，也不要从 Finder 打开。清理用 `brew uninstall --cask offstage`，别手动删残留。
+
 ## 正式打包与发布
 
 在 Apple Silicon 的原生终端运行。钥匙串需要 `Developer ID Application` 证书和已配置的 `notarytool` profile。

@@ -43,6 +43,28 @@
 - 测试 fixture 的两个 `NSWindow` 默认会合并成 tab，`CGWindowList` 只看到一个窗口 id。`OffstageFixture` 设置 `tabbingMode = .disallowed`。这是搬窗验收第一次只找到一个窗口的原因。
 - `Handoffs` 按窗口保存当前操作凭证、等待取回或已取回状态。结束操作时执行已排队的取回。用户继续后更新 `handoffRevision`，让 Skill 在很快完成的取回与继续之后仍能发现需要重读应用状态。
 
+## 浮窗预览
+
+- `MenuPreview` 里两个 `NSPanel` 共用一个 `PreviewPanel` 子类：常驻浮窗用 `.titled, .closable, .nonactivatingPanel` 并靠 `isMovableByWindowBackground` 拖标题栏；悬停缩略图仍是无边框、`ignoresMouseEvents`。两者共用同一条每 650ms 的截图任务。
+- 不抢焦点要重写 `canBecomeKey`/`canBecomeMain` 返回 false。只设 `.nonactivatingPanel` 不够，默认 `NSPanel` 仍可能成为 key window。
+- 跨 Space 可见：`collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]`，配合 `hidesOnDeactivate = false`。
+- 位置存 `UserDefaults` 的 `floatingPreviewOrigin`，用 `NSStringFromPoint`/`NSPointFromString`。重开时按物理屏 `visibleFrame` 夹回，避免外接屏拔掉后落在屏外。判断所在屏用标题栏中点，浮窗跨屏边界时不会选错。
+- AppKit 会把窗口原点对齐到设备半像素。测试先 `setFrameOrigin`，再读 `window.frame.origin` 作为断言基准，直接断言请求值会在 .5 处失败。
+- 浮窗测试要运行真实 `NSApplication`，且只在显式开启时跑：`OFFSTAGE_TEST_FLOATING_PREVIEW=1 swift test`。它断言前台应用 PID 不变，所以被测试的菜单栏进程不能自己激活。
+
+## Agent 就绪与交接
+
+- `status.active` 由 `display` 推导，`Displays.info` 在 `creating` 期间返回 nil。否则建屏一开始就能读到 active，Agent 会立刻搬窗，而角点还没应用。
+- `handoff begin` 在同一次响应里返回 `windows[0]`，即 `checkOperationTarget` 实际读到的 ID、PID、位置和 displayID。Agent 不必再查一次，核对与登记落在同一时刻。
+- 强制取回只认当前凭证：`Handoffs.recover` 先比对 token，不符报 `operation_mismatch`；相符转 `waiting(nil)` 后走普通 `take`。取回失败保持 `waiting`，旧凭证已作废，迟到的 `handoff end` 会被拒。菜单先弹确认，因为点错窗口会把 Agent 正在操作的窗口抽走。
+- `handoffRevision` 在 `resume` 后变化，SKILL 用它判断"上次以后发生过交接"，据此丢弃旧界面状态。
+
+## 构建与发布
+
+- `scripts/build-app.sh` 同时把 `offstage` 复制进 `Contents/MacOS`，Homebrew cask 的 `binary` 指向它。`OFFSTAGE_BUILD_CONFIGURATION=release` 切 release 构建，`OFFSTAGE_DISTRIBUTION=1` 追加 `--options runtime --timestamp`。先签内部 CLI 再签 bundle。
+- 本机更新只用 `Apple Development` 身份。替换前必须比对 `codesign -d -r-` 的 designated requirement，一致才保住两项 TCC 授权。流程见 [status](status.md)。
+- 本机安装版的 CLI 在 `~/Applications/offstage.app/Contents/MacOS/offstage`，不走 PATH 也能直接跑。
+
 ## Swift 与包结构
 
 - `CGRect` 的 Codable 合成需要 `import CoreGraphics`，只 `import Foundation` 不够。
@@ -71,4 +93,6 @@
 
 - 无打扰的冷启动方式。现用的 `cua.getApp` 已确认会让冷启动的 Chrome 抢前台。已打开的 Chrome 搬入后搜索与 TextEdit 并行打字已通过，详见 [与 Computer Use 组合](computer-use-integration.md)。
 - 实体指针跨角点的行为（四角菜单选项已装机，尚未实际操作验收）、外接屏拔插，以及在系统设置界面调整虚拟屏分辨率。
+- 浮窗的真实鼠标拖动、切换物理屏 Space 后的可见性、实时画面持续刷新。AppKit 测试只覆盖开关、位置恢复和前台焦点。
+- 正式签名并公证的包在干净机器上的 Gatekeeper 放行与首次授权。
 - 登录项实际登录仍待真机验收。菜单栏悬停、接手编辑后恢复、CLI 交接、工作表阻塞、真实录屏和隔离崩溃恢复已通过。
