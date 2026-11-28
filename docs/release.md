@@ -8,11 +8,21 @@
 
 ## 公开预览版
 
+公开安装不依赖 Developer ID。Homebrew 只负责下载、校验和放置文件，Gatekeeper 在首次启动时拦截未公证的下载包，由用户在「系统设置 → 隐私与安全性 → 仍要打开」放行一次。用户明确要求先具备公开 `brew install`，因此预览版按此路径发布，公证留给后续正式分发。不要把「能安装」和「免拦截启动」当成同一个条件。
+
 ```sh
 OFFSTAGE_GITHUB_REPO=RunMintOn/offstage bash scripts/package-release.sh --preview
 ```
 
-脚本输出 `offstage-<版本>-arm64-preview.zip`、SHA-256 文件和 `offstage.rb`，cask 指向 GitHub Release 的 HTTPS 下载地址。把 ZIP 和校验文件上传到对应版本的预发布，再将生成的 cask 提交到 tap 的 `Casks/offstage.rb`。从干净的 Homebrew prefix 运行完整安装命令，确认 App、CLI 链接和卸载。保留 Homebrew 的隔离标记，在干净的 macOS 用户环境先打开 App 并完成系统确认和授权，再用干净 shell 检查 `offstage status` 和 `active: true`。
+脚本输出 `offstage-<版本>-arm64-preview.zip`、SHA-256 文件和 `offstage.rb`，cask 指向 GitHub Release 的 HTTPS 下载地址。把 ZIP 和校验文件上传到对应版本的预发布，再将生成的 cask 提交到 tap 的 `Casks/offstage.rb`。从干净的 Homebrew prefix 运行完整安装命令，确认 App、CLI 链接和卸载。
+
+Homebrew 下载后给 App 及其内部每个 Mach-O 都写上 `com.apple.quarantine`，`spctl --assess` 对三者均返回 `rejected`。实测未先放行 App 时，直接运行 CLI 也会被拦：install 之后紧接着执行 `offstage --help` 得到 `Killed: 9`（退出码 137），并被 `syspolicyd` 记为 Gatekeeper 拒绝。验收顺序因此固定为：保留隔离标记，先打开 App 完成「仍要打开」和两项权限授权，再用干净 shell 检查 `offstage status` 与 `active: true`。
+
+## tap 仓库独立的原因
+
+Homebrew 按仓库命名约定解析三段式名字。`brew install --cask RunMintOn/offstage/offstage` 会自动添加 `RunMintOn/homebrew-offstage`，再从其中读取 `Casks/offstage.rb`。配方放在主仓库 `RunMintOn/offstage` 时，用户必须先 `brew tap RunMintOn/offstage https://github.com/RunMintOn/offstage.git` 再安装，多一步。第三方 macOS App 普遍采用独立 tap（如 AeroSpace、HashiCorp、Charmbracelet），offstage 沿用这一惯例。
+
+`scripts/package-release.sh` 分三种模式：`--local` 用临时签名、cask 指向 `file://`，只用于本机验证；`--preview` 用 ad hoc 签名、cask 指向 GitHub Release；不带参数时要求 Developer ID 和公证 profile。
 
 ## 本地打包
 
@@ -60,7 +70,7 @@ bash scripts/package-release.sh
 
 1. 脚本从 `Resources/Info.plist` 读取版本，构建并签名 App 和 CLI，提交公证，装订后输出 ZIP、SHA-256 文件和 `offstage.rb`。
 2. 用新版本发布已公证的 ZIP 及其 `.sha256` 文件，让预览版用户通过 `brew upgrade` 收到更新。
-3. 把生成的 `offstage.rb` 放入 `RunMintOn/homebrew-offstage` 的 `Casks/offstage.rb`。验收通过后更新两份 README 的首次启动步骤。
+3. 用 `gh release upload` 覆盖同名资产（`--clobber`），把生成的 `offstage.rb` 提交到 `RunMintOn/homebrew-offstage` 的 `Casks/offstage.rb`。cask 版本号、SHA-256 与 ZIP 必须同源，三者缺一 `brew install` 就会校验失败。验收通过后更新两份 README 的首次启动步骤，删掉「仍要打开」的说明。
 4. 在干净的 Apple Silicon 环境运行安装命令。打开 App 并授权，确认可正常启用虚拟屏。接着从 PATH 运行 `offstage status`、搬入测试窗口并截图取回。升级前从菜单正常退出，再运行 `brew upgrade --cask offstage`。
 
 当前本机有 `Apple Development` 证书。正式包、公证和发布需要 Developer ID、钥匙串 profile 以及两个 GitHub 仓库地址。

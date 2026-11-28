@@ -12,6 +12,8 @@
 
 ## 权限与签名
 
+- 分发包经网络下载后，`com.apple.quarantine` 会写入 App 包和包内每个 Mach-O，ad hoc 签名不足以放行，`spctl --assess --type execute` 返回 `rejected` 并附 AMFI `-423 "adhoc signed or signed by an unknown certificate chain"`。本机自建包不带该标记，所以开发版一直能跑。验证「用户能不能打开」必须用带隔离标记的下载包，不能用 `.build/` 里的产物。
+- 隔离标记也会拦 CLI：用户尚未在图形界面放行时，直接执行已安装的 `offstage` 会被 `Killed: 9`（exit 137）。README 已固定为「先打开 App 授权，再运行 CLI」。
 - TCC 记录绑定 signing requirement 和 code hash。ad-hoc 签名（`codesign -s -`）每次重编 hash 都变，辅助功能授权随即失效。固定做法：本机证书签名 + 固定安装路径 `~/Applications/offstage.app`，更新时用同一身份重签同一路径。`scripts/build-app.sh` 支持 `OFFSTAGE_APP_PATH` 和 `OFFSTAGE_SIGN_IDENTITY`。
 - 权限状态必须在被授权的 App 进程内查询。宿主终端或独立 CLI 的 `AXIsProcessTrusted()` 结果不能代表它。
 - `AXIsProcessTrustedWithOptions(kAXTrustedCheckOptionPrompt)` 在 Swift 6 下引用全局 var 报 concurrency 错误。请求逻辑封装在 ObjC 桥 `OffstageRequestAccessibility()`。
@@ -123,5 +125,5 @@
 - 实体指针跨角点的行为（四角菜单选项已装机，尚未实际操作验收）、外接屏拔插，以及在系统设置界面调整虚拟屏分辨率。
 - 浮窗的真实鼠标拖动、切换物理屏 Space 后的可见性、实时画面持续刷新。AppKit 测试只覆盖开关、位置恢复和前台焦点。
 - 正式签名并公证的包在干净机器上的 Gatekeeper 放行与首次授权。
-- 公开 Homebrew 预览版完成 Gatekeeper 放行后的 App、CLI 和权限流程。远端下载、安装、CLI 链接和卸载已验证，见 [开发状态](status.md)。
+- 公开 Homebrew 预览版完成 Gatekeeper 放行后的 App、CLI 和权限流程。远端下载、quarantine 写入、CLI 被拦、安装、链接和卸载已验证，见 [开发状态](status.md)。
 - 登录项实际登录仍待真机验收。菜单栏悬停、接手编辑后恢复、CLI 交接、工作表阻塞、真实录屏和隔离崩溃恢复已通过。
