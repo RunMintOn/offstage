@@ -5,10 +5,10 @@ enum DisplayCorner: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .topLeft: "左上角"
-        case .topRight: "右上角"
-        case .bottomLeft: "左下角"
-        case .bottomRight: "右下角"
+        case .topLeft: ui("Top Left", "左上角")
+        case .topRight: ui("Top Right", "右上角")
+        case .bottomLeft: ui("Bottom Left", "左下角")
+        case .bottomRight: ui("Bottom Right", "右下角")
         }
     }
 

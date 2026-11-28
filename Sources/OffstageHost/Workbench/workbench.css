@@ -32,7 +32,7 @@ main, .masthead {
   font: 650 1.65rem/1 ui-monospace, monospace;
   letter-spacing: -.07em;
 }
-.brand-dot, .section-head h2 span { color: var(--accent); }
+.brand-dot, .section-number { color: var(--accent); }
 h1, h2, h3, p { margin: 0; }
 h1, .local, .subtle, .empty { font-size: .875rem; color: var(--muted); }
 h1 { font-weight: 500; }
@@ -47,7 +47,7 @@ main { padding-block: 1.8rem 4rem; }
   margin-block-end: .875rem;
 }
 .section-head h2 { font-size: clamp(1.125rem, 1rem + .6vw, 1.4rem); font-weight: 650; }
-.section-head h2 span { font: .8rem ui-monospace, monospace; margin-inline-end: .3rem; }
+.section-number { font: .8rem ui-monospace, monospace; margin-inline-end: .3rem; }
 #capture-status { color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
 #capture-status[data-recording] { color: var(--recording); }
 .monitor {

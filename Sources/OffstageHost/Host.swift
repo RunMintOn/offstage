@@ -31,7 +31,7 @@ final class Host {
                 return reply
             case .permissions:
                 guard let showPermissions else {
-                    throw OffstageError("menu_unavailable", "请打开 offstage.app 后再显示授权面板。")
+                    throw OffstageError("menu_unavailable", "Open offstage.app to show the permissions panel.", "请打开 offstage.app 后再显示授权面板。")
                 }
                 showPermissions()
                 var reply = Reply()
@@ -44,7 +44,7 @@ final class Host {
                 try requireRunning()
                 if request.command == .rebuild { try displays.checkCooldown() }
                 guard !handoffs.operating else {
-                    throw OffstageError("window_busy", "有 Agent 操作尚未结束。操作结束后可停用或重建。")
+                    throw OffstageError("window_busy", "An Agent operation is still running. Wait for it to finish before disabling or rebuilding the display.", "有 Agent 操作尚未结束。操作结束后可停用或重建。")
                 }
                 stopping = true
                 defer { stopping = false }
@@ -74,7 +74,7 @@ final class Host {
                     }
                     try await Task.sleep(for: .milliseconds(125))
                 } while clock.now < deadline
-                throw OffstageError("window_timeout", "等待 \(app) 的窗口超时。")
+                throw OffstageError("window_timeout", "Timed out waiting for a window from \(app).", "等待 \(app) 的窗口超时。")
             case .place:
                 try requireRunning()
                 let display = try activeDisplay()
@@ -84,9 +84,9 @@ final class Host {
                 } else {
                     candidates = windows.matching(try required(request.app))
                 }
-                guard !candidates.isEmpty else { throw OffstageError("window_missing", "找不到可见的目标窗口。") }
+                guard !candidates.isEmpty else { throw OffstageError("window_missing", "No visible window matched.", "找不到可见的目标窗口。") }
                 guard candidates.count == 1 else {
-                    var reply = Reply(error: OffstageError("window_ambiguous", "找到多个窗口，请指定窗口 ID。"))
+                    var reply = Reply(error: OffstageError("window_ambiguous", "Multiple windows matched. Specify a window ID.", "找到多个窗口，请指定窗口 ID。"))
                     reply.windows = candidates
                     return reply
                 }
@@ -130,7 +130,7 @@ final class Host {
                 let display = try activeDisplay()
                 let window = try handoffs.resume(id) { previous in
                     guard let current = windows.list().first(where: { $0.id == id && $0.pid == previous.pid }) else {
-                        throw OffstageError("window_missing", "交接的窗口 \(id) 当前不可见。")
+                        throw OffstageError("window_missing", "Window \(id) is currently unavailable for handoff.", "交接的窗口 \(id) 当前不可见。")
                     }
                     return try windows.place(current, on: display)
                 }
@@ -141,7 +141,7 @@ final class Host {
                 let target: WindowInfo?
                 if let id = request.window {
                     guard let window = windows.list().first(where: { $0.id == id }) else {
-                        throw OffstageError("window_missing", "找不到窗口 \(id)。")
+                        throw OffstageError("window_missing", "Window \(id) was not found.", "找不到窗口 \(id)。")
                     }
                     target = window
                 } else {
@@ -176,14 +176,14 @@ final class Host {
                 return reply
             }
         } catch {
-            return Reply(error: error as? OffstageError ?? OffstageError("operation_failed", error.localizedDescription))
+            return Reply(error: error as? OffstageError ?? OffstageError("operation_failed", OffstageError.systemMessage(error)))
         }
     }
 
     func activeDisplay() throws -> DisplayInfo {
-        if displays.creating { throw OffstageError("display_busy", "虚拟屏正在建立。") }
+        if displays.creating { throw OffstageError("display_busy", "The virtual display is starting.", "虚拟屏正在建立。") }
         guard let display = displays.info else {
-            throw OffstageError("display_inactive", "请先启用 offstage 虚拟显示器。")
+            throw OffstageError("display_inactive", "Enable the offstage virtual display first.", "请先启用 offstage 虚拟显示器。")
         }
         return display
     }
@@ -224,12 +224,12 @@ final class Host {
 
     private func requireRunning() throws {
         guard !stopping, !displays.creating else {
-            throw OffstageError("display_busy", "虚拟屏正在建立、停用或重建。")
+            throw OffstageError("display_busy", "The virtual display is starting, stopping, or rebuilding.", "虚拟屏正在建立、停用或重建。")
         }
     }
 
     private func required<T>(_ argument: T?) throws -> T {
-        guard let argument else { throw OffstageError("usage", "缺少命令参数。") }
+        guard let argument else { throw OffstageError("usage", "A required command argument is missing.", "缺少命令参数。") }
         return argument
     }
 }
@@ -274,6 +274,6 @@ struct HostMain {
     }
 
     static func report(_ error: Error) {
-        FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+        FileHandle.standardError.write(Data((OffstageError.systemMessage(error) + "\n").utf8))
     }
 }

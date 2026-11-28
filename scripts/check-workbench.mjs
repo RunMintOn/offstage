@@ -17,11 +17,13 @@ try {
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1240, height: 960 } });
+  const state = await (await page.request.get(`${url}/api/state`)).json();
+  const zh = state.language === "zh-Hans";
   await page.goto(url);
   if (recordingID) {
     await page.waitForFunction(() => document.querySelector("#live").naturalWidth > 0);
   } else {
-    await page.getByText("启用 offstage 虚拟屏后显示画面。").waitFor();
+    await page.getByText(zh ? "启用 offstage 虚拟屏后显示画面。" : "Enable the offstage virtual display to see the preview.").waitFor();
   }
   const archive = page.locator("#archive-list");
   const recording = recordingID ? archive.locator(`button[data-recording="${recordingID}"]`) : archive.getByRole("button").first();
@@ -30,8 +32,8 @@ try {
   await step.click();
   const seconds = Math.floor(Number(offset));
   const timecode = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  await page.getByText(`已跳到 ${timecode} · ${summary}`).waitFor();
-  assert.match(await page.getByRole("link", { name: "查看当时的完整截图" }).getAttribute("href"), /^\/media\/step\//);
+  await page.getByText(`${zh ? "已跳到" : "Jumped to"} ${timecode} · ${summary}`).waitFor();
+  assert.match(await page.getByRole("link", { name: zh ? "查看当时的完整截图" : "View full screenshot" }).getAttribute("href"), /^\/media\/step\//);
   const video = page.locator("video");
   await page.waitForFunction(target => {
     const video = document.querySelector("video");
@@ -54,6 +56,12 @@ try {
     await narrow.locator("#archive-list button").first().waitFor();
     assert.equal(await narrow.evaluate(() => document.documentElement.scrollWidth), 375);
     await narrow.screenshot({ path: join(output, "narrow.png"), fullPage: true });
+    // Simulate a language change in the App while the workbench stays open.
+    const nextLanguage = zh ? "en" : "zh-Hans";
+    await page.route("**/api/state", route => route.fulfill({ json: { ...state, language: nextLanguage } }));
+    await page.getByRole("heading", { name: zh ? "Live Preview" : "实时画面" }).waitFor();
+    await page.getByText(`${zh ? "Jumped to" : "已跳到"} ${timecode} · ${summary}`).waitFor();
+    assert.equal(await page.locator("html").getAttribute("lang"), nextLanguage);
     console.log("工作台回放、按步骤跳转和窄屏布局通过。");
   }
 } finally {

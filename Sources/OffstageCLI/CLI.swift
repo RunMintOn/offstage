@@ -16,7 +16,7 @@ struct CLI {
             offstage handoff end --window ID --operation TOKEN
             offstage screenshot [--window ID] -o FILE
             offstage record start | record stop | recordings
-            offstage mark "关键步骤"
+            offstage mark "Step summary"
             offstage workbench
             """)
             return
@@ -27,13 +27,13 @@ struct CLI {
             emit(reply)
             exit(reply.ok ? 0 : 1)
         } catch {
-            emit(Reply(error: error as? OffstageError ?? OffstageError("cli_error", error.localizedDescription)))
+            emit(Reply(error: error as? OffstageError ?? OffstageError("cli_error", OffstageError.systemMessage(error))))
             exit(1)
         }
     }
 
     static func parse(_ arguments: [String]) throws -> Request {
-        let invalid = OffstageError("usage", "参数无效。运行 offstage --help 查看用法。")
+        let invalid = OffstageError("usage", "Invalid arguments. Run offstage --help for usage.")
         let handoff: [String: Request.Command] = [
             "begin": .handoffBegin, "end": .handoffEnd, "take": .handoffTake, "resume": .handoffResume,
         ]

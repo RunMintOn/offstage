@@ -18,7 +18,7 @@ public enum LocalControl {
         let path = directory.appending(path: "control.sock").path.utf8CString
         var address = sockaddr_un()
         guard path.count <= MemoryLayout.size(ofValue: address.sun_path) else {
-            throw OffstageError("socket_path", "路径太长：\(directory.path)")
+            throw OffstageError("socket_path", "Socket path is too long: \(directory.path)")
         }
         let length = socklen_t(MemoryLayout<sockaddr_un>.offset(of: \.sun_path)! + path.count)
         address.sun_family = sa_family_t(AF_UNIX)
@@ -43,7 +43,7 @@ public enum LocalControl {
             if count < 0 && errno == EINTR { continue }
             guard count > 0 else {
                 if count < 0 { throw socketError() }
-                throw OffstageError("connection_closed", "本地连接在回复完成前关闭。")
+                throw OffstageError("connection_closed", "The local connection closed before the reply was complete.")
             }
             let part = buffer.prefix(count)
             if let end = part.firstIndex(of: 10) {
@@ -74,7 +74,7 @@ public enum LocalControl {
         let fd = try newSocket()
         defer { close(fd) }
         guard try withAddress({ connect(fd, $0, $1) }) == 0 else {
-            throw OffstageError("host_unavailable", "无法连接 offstage。请先打开 offstage.app。")
+            throw OffstageError("host_unavailable", "Could not connect to offstage. Open offstage.app first.")
         }
         try write(request, to: fd)
         return try JSONDecoder().decode(Reply.self, from: readLine(from: fd))
@@ -95,7 +95,7 @@ public final class ControlServer {
         guard lock >= 0 else { throw LocalControl.socketError() }
         guard flock(lock, LOCK_EX | LOCK_NB) == 0 else {
             close(lock)
-            throw OffstageError("host_running", "offstage 已在运行。")
+            throw OffstageError("host_running", "offstage is already running.")
         }
         do {
             unlink(path)
@@ -119,7 +119,7 @@ public final class ControlServer {
                             close(client)
                         }
                     } catch {
-                        try? LocalControl.write(Reply(error: OffstageError("invalid_request", error.localizedDescription)),
+                        try? LocalControl.write(Reply(error: OffstageError("invalid_request", OffstageError.systemMessage(error))),
                                                 to: client)
                         close(client)
                     }

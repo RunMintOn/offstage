@@ -49,9 +49,9 @@ final class Handoffs {
     func requireReady(_ id: UInt32) throws {
         switch phases[id] {
         case .operating:
-            throw OffstageError("window_busy", "窗口 \(id) 的 Agent 操作尚未结束。")
+            throw OffstageError("window_busy", "An Agent operation on window \(id) is still running.", "窗口 \(id) 的 Agent 操作尚未结束。")
         case .waiting, .taken:
-            throw OffstageError("handoff_paused", "窗口 \(id) 正在交接，请等待用户选择继续。")
+            throw OffstageError("handoff_paused", "Window \(id) is paused for handoff. Wait for the user to resume it.", "窗口 \(id) 正在交接，请等待用户选择继续。")
         case nil: break
         }
     }
@@ -76,7 +76,7 @@ final class Handoffs {
             phases[id] = .waiting(nil)
             return try take(id, release: release)
         default:
-            throw OffstageError("operation_mismatch", "窗口 \(id) 没有与该凭证匹配的操作。")
+            throw OffstageError("operation_mismatch", "No operation on window \(id) matches this token.", "窗口 \(id) 没有与该凭证匹配的操作。")
         }
     }
 
@@ -99,7 +99,7 @@ final class Handoffs {
 
     func recover(_ id: UInt32, token: UUID, release: (UInt32) throws -> WindowInfo?) throws -> WindowInfo? {
         guard operation(for: id) == token else {
-            throw OffstageError("operation_mismatch", "窗口 \(id) 的操作已变化，请重新查看交接状态。")
+            throw OffstageError("operation_mismatch", "The operation on window \(id) changed. Check the handoff status again.", "窗口 \(id) 的操作已变化，请重新查看交接状态。")
         }
         phases[id] = .waiting(nil)
         return try take(id, release: release)
@@ -107,7 +107,7 @@ final class Handoffs {
 
     func resume(_ id: UInt32, place: (WindowInfo) throws -> WindowInfo) throws -> WindowInfo {
         guard case .taken(let window) = phases[id] else {
-            throw OffstageError("handoff_not_taken", "窗口 \(id) 尚未交给用户。")
+            throw OffstageError("handoff_not_taken", "Window \(id) has not been taken back by the user.", "窗口 \(id) 尚未交给用户。")
         }
         let placed = try place(window)
         phases[id] = nil

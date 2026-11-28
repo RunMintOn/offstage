@@ -7,17 +7,17 @@ import OffstageProtocol
 private enum Permission: CaseIterable {
     case accessibility, screenRecording
 
-    var title: String {
+    func title(in language: AppLanguage) -> String {
         switch self {
-        case .accessibility: "辅助功能"
-        case .screenRecording: "屏幕录制"
+        case .accessibility: language.text("Accessibility", "辅助功能")
+        case .screenRecording: language.text("Screen Recording", "屏幕录制")
         }
     }
 
-    var purpose: String {
+    func purpose(in language: AppLanguage) -> String {
         switch self {
-        case .accessibility: "把指定窗口搬入虚拟屏，再取回原位。"
-        case .screenRecording: "截图、预览和录制虚拟屏的画面。"
+        case .accessibility: language.text("Move windows to the virtual display and back.", "把指定窗口搬入虚拟屏，再取回原位。")
+        case .screenRecording: language.text("Capture, preview, and record the virtual display.", "截图、预览和录制虚拟屏的画面。")
         }
     }
 
@@ -69,36 +69,48 @@ final class PermissionPanel: NSWindowController, NSWindowDelegate {
     private let preferences: UserDefaults
     private let iconChanged: (MenuBarIcon) -> Void
     private let finished: (Bool) -> Void
-    private let later = NSButton(title: "稍后", target: nil, action: nil)
-    private let done = NSButton(title: "完成", target: nil, action: nil)
+    private let languageChanged: () -> Void
+    private let later = NSButton()
+    private let done = NSButton()
     private let hint = NSTextField(wrappingLabelWithString: "")
+    private let languagePicker = NSPopUpButton()
     private var rows: [Row] = []
     private var requested: Set<Permission> = []
     private var enablesDisplay = false
     private var positioned = false
+    private var language: AppLanguage { .selected(in: preferences) }
+
+    private func ui(_ english: String, _ chinese: String) -> String { language.text(english, chinese) }
 
     init(preferences: UserDefaults = .standard, iconChanged: @escaping (MenuBarIcon) -> Void,
+         languageChanged: @escaping () -> Void = {},
          finished: @escaping (Bool) -> Void) {
         self.preferences = preferences
         self.iconChanged = iconChanged
+        self.languageChanged = languageChanged
         self.finished = finished
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 528, height: 414),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 568, height: 469),
                             styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init(window: panel)
-        panel.title = "权限与外观"
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.delegate = self
+        render(in: panel)
+    }
 
+    private func render(in panel: NSWindow) {
+        panel.title = ui("Permissions & Appearance", "权限与外观")
+        rows.removeAll()
         let body = column([
             makeHeader(),
-            section("系统权限", rows: Permission.allCases.map(makePermissionRow)),
-            section("菜单栏图标", rows: [makeIconRow()]),
+            section(ui("System Permissions", "系统权限"), rows: Permission.allCases.map(makePermissionRow)),
+            section(ui("Appearance", "外观"), rows: [makeIconRow(), makeLanguageRow()]),
         ], spacing: 20)
 
-        hint.stringValue = "授权后请返回此窗口。如 macOS 要求重新打开 offstage，请按提示操作。"
+        hint.stringValue = ui("Return here after granting access. If macOS asks you to reopen offstage, follow its instructions.", "授权后请返回此窗口。如 macOS 要求重新打开 offstage，请按提示操作。")
         hint.textColor = .secondaryLabelColor
         hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        later.title = ui("Later", "稍后")
         later.target = self
         later.action = #selector(close)
         later.keyEquivalent = "\u{1b}"
@@ -107,7 +119,8 @@ final class PermissionPanel: NSWindowController, NSWindowDelegate {
         done.keyEquivalent = "\r"
         let footer = line([later, done], spacing: 8)
 
-        let content = panel.contentView!
+        let content = NSView()
+        panel.contentView = content
         for view in [body, footer, hint] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
@@ -138,21 +151,21 @@ final class PermissionPanel: NSWindowController, NSWindowDelegate {
         ])
         let heading = NSTextField(labelWithString: "offstage")
         heading.font = .systemFont(ofSize: 26, weight: .semibold)
-        let detail = description("让 Agent 在独立的虚拟屏上工作。", size: 13)
+        let detail = description(ui("Give your Agent a virtual display.", "让 Agent 在独立的虚拟屏上工作。"), size: 13)
         return line([appIcon, column([heading, detail], spacing: 4)], spacing: 13)
     }
 
     private func makePermissionRow(_ permission: Permission) -> NSView {
-        let name = NSTextField(labelWithString: permission.title)
+        let name = NSTextField(labelWithString: permission.title(in: language))
         name.font = .systemFont(ofSize: 13, weight: .semibold)
-        let words = column([name, description(permission.purpose)], spacing: 4)
-        let status = NSTextField(labelWithString: "已授权")
+        let words = column([name, description(permission.purpose(in: language))], spacing: 4)
+        let status = NSTextField(labelWithString: ui("Granted", "已授权"))
         status.textColor = .secondaryLabelColor
         status.font = .systemFont(ofSize: 12, weight: .medium)
         let check = symbol("checkmark.circle.fill", size: 13)
         check.contentTintColor = .systemGreen
         let granted = line([check, status], spacing: 5)
-        let button = NSButton(title: "授予权限…", target: self, action: #selector(authorize(_:)))
+        let button = NSButton(title: ui("Grant Access…", "授予权限…"), target: self, action: #selector(authorize(_:)))
         button.tag = rows.count
         rows.append(Row(permission: permission, button: button, granted: granted))
         return line([symbol(permission.symbol), words, NSView(), granted, button], spacing: 11)
@@ -160,16 +173,28 @@ final class PermissionPanel: NSWindowController, NSWindowDelegate {
 
     private func makeIconRow() -> NSView {
         let styles = MenuBarIcon.allCases
-        let picker = NSSegmentedControl(labels: styles.map(\.title), trackingMode: .selectOne,
+        let picker = NSSegmentedControl(labels: styles.map { $0.title(in: language) }, trackingMode: .selectOne,
                                         target: self, action: #selector(changeIcon(_:)))
         picker.segmentStyle = .rounded
-        picker.setAccessibilityLabel("菜单栏图标样式")
+        picker.setAccessibilityLabel(ui("Menu bar icon style", "菜单栏图标样式"))
         for (index, icon) in styles.enumerated() {
             picker.setImage(icon.image, forSegment: index)
             picker.setWidth(79, forSegment: index)
         }
         picker.selectedSegment = styles.firstIndex(of: MenuBarIcon.selected(in: preferences))!
-        return line([symbol("menubar.rectangle"), description("切换后立即生效。", size: 13), NSView(), picker], spacing: 11)
+        return line([symbol("menubar.rectangle"), description(ui("Menu Bar Icon", "菜单栏图标"), size: 13), NSView(), picker], spacing: 11)
+    }
+
+    private func makeLanguageRow() -> NSView {
+        let label = ui("Language", "语言")
+        let languages = AppLanguage.allCases
+        languagePicker.removeAllItems()
+        languagePicker.addItems(withTitles: languages.map { $0.title(in: language) })
+        languagePicker.selectItem(at: languages.firstIndex(of: language)!)
+        languagePicker.target = self
+        languagePicker.action = #selector(changeLanguage)
+        languagePicker.setAccessibilityLabel(label)
+        return line([symbol("globe"), description(label, size: 13), NSView(), languagePicker], spacing: 11)
     }
 
     private func section(_ title: String, rows: [NSView]) -> NSView {
@@ -274,12 +299,12 @@ final class PermissionPanel: NSWindowController, NSWindowDelegate {
             let tried = requested.contains(row.permission)
             row.granted.isHidden = !granted
             row.button.isHidden = granted
-            row.button.title = tried ? "打开系统设置…" : "授予权限…"
-            row.button.setAccessibilityLabel("\(row.permission.title) \(row.button.title)")
+            row.button.title = tried ? ui("Open System Settings…", "打开系统设置…") : ui("Grant Access…", "授予权限…")
+            row.button.setAccessibilityLabel("\(row.permission.title(in: language)) \(row.button.title)")
         }
         hint.isHidden = permissions.allGranted
         later.isHidden = !enablesDisplay
-        done.title = enablesDisplay ? "启用 offstage" : "完成"
+        done.title = enablesDisplay ? ui("Enable offstage", "启用 offstage") : ui("Done", "完成")
         done.isEnabled = !enablesDisplay || permissions.allGranted
     }
 
@@ -287,6 +312,15 @@ final class PermissionPanel: NSWindowController, NSWindowDelegate {
         let icon = MenuBarIcon.allCases[picker.selectedSegment]
         icon.save(in: preferences)
         iconChanged(icon)
+    }
+
+    @objc private func changeLanguage() {
+        AppLanguage.allCases[languagePicker.indexOfSelectedItem].save(in: preferences)
+        if let window {
+            render(in: window)
+            window.makeFirstResponder(languagePicker)
+        }
+        languageChanged()
     }
 
     @objc private func authorize(_ button: NSButton) {

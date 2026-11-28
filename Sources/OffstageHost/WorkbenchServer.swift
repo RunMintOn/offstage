@@ -66,11 +66,11 @@ final class WorkbenchServer: Sendable {
             }
             let allowedSite = headers["sec-fetch-site"].map { $0 == "same-origin" || $0 == "none" } ?? true
             guard headers["host"] == host, allowedSite else {
-                WebResponse.text("403 Forbidden", "本页面只接收本机工作台的请求。").send(to: connection)
+                WebResponse.text("403 Forbidden", "This server accepts requests from the local workbench.").send(to: connection)
                 return
             }
             guard request.count == 3, request[0] == "GET", request[1].hasPrefix("/") else {
-                WebResponse.text("405 Method Not Allowed", "工作台只提供读取。").send(to: connection)
+                WebResponse.text("405 Method Not Allowed", "The workbench is read-only.").send(to: connection)
                 return
             }
             let path = String(request[1].prefix { $0 != "?" })
@@ -98,7 +98,7 @@ struct WebResponse: Sendable {
         }
         guard let length = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
               let handle = try? FileHandle(forReadingFrom: file) else {
-            Self.text("404 Not Found", "媒体文件已移除。").send(to: connection)
+            Self.text("404 Not Found", ui("The media file was removed.", "媒体文件已移除。")).send(to: connection)
             return
         }
         let selection = range.flatMap { Self.selection($0, length: length) }

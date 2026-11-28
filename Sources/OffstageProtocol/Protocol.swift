@@ -4,11 +4,21 @@ import Foundation
 public struct OffstageError: Codable, LocalizedError, Sendable {
     public let code: String
     public let message: String
+    public private(set) var simplifiedChinese: String?
     public var errorDescription: String? { message }
 
-    public init(_ code: String, _ message: String) {
+    private enum CodingKeys: String, CodingKey { case code, message }
+
+    public init(_ code: String, _ message: String, _ simplifiedChinese: String? = nil) {
         self.code = code
         self.message = message
+        self.simplifiedChinese = simplifiedChinese
+    }
+
+    public static func systemMessage(_ error: any Error) -> String {
+        if let error = error as? OffstageError { return error.message }
+        let error = error as NSError
+        return "System error \(error.domain) (\(error.code))."
     }
 }
 

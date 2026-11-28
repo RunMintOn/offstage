@@ -41,7 +41,7 @@ final class Workbench {
             defer { opening = nil }
             do {
                 let newServer = try WorkbenchServer(port: port) { [weak self] path in
-                    guard let self else { return .text("503 Service Unavailable", "offstage 已退出。") }
+                    guard let self else { return .text("503 Service Unavailable", "offstage has quit.") }
                     return await self.route(path)
                 }
                 let endpoint = try await newServer.start()
@@ -80,10 +80,11 @@ final class Workbench {
            let contents = try? Data(contentsOf: file) {
             return WebResponse(type: mime, body: contents)
         }
-        return .text("404 Not Found", "找不到工作台资源。")
+        return .text("404 Not Found", ui("Workbench resource not found.", "找不到工作台资源。"))
     }
 
     private struct ViewState: Encodable {
+        let language: String
         let display: DisplayInfo?
         let permissions: Permissions
         let active: Video?
@@ -131,23 +132,28 @@ final class Workbench {
 
     private func state() -> WebResponse {
         let (videos, steps) = inventory()
-        let snapshot = ViewState(display: displays.info, permissions: .current, active: recordings.active.map(Video.init),
+        let snapshot = ViewState(language: AppLanguage.selected().tag(),
+                                 display: displays.info, permissions: .current, active: recordings.active.map(Video.init),
                                  recordings: videos.map(Video.init), steps: steps.map(Marker.init))
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         do { return WebResponse(type: "application/json", body: try encoder.encode(snapshot)) }
-        catch { return .text("500 Internal Server Error", "无法读取工作台状态。") }
+        catch { return .text("500 Internal Server Error", ui("Could not read workbench state.", "无法读取工作台状态。")) }
     }
 
     private func frame() async -> WebResponse {
-        guard let display = displays.info else { return .text("409 Conflict", "虚拟屏已停用。") }
-        guard Permissions.current.screenRecording else { return .text("403 Forbidden", "请先授予屏幕录制权限。") }
+        guard let display = displays.info else {
+            return .text("409 Conflict", ui("The virtual display is off.", "虚拟屏已停用。"))
+        }
+        guard Permissions.current.screenRecording else {
+            return .text("403 Forbidden", ui("Grant Screen Recording access first.", "请先授予屏幕录制权限。"))
+        }
         do {
             if let capturing { return WebResponse(type: "image/jpeg", body: try await capturing.value) }
             let task = Task {
                 let image = try await Capture.image(display: display, maxWidth: 1_280)
                 guard displays.info?.id == display.id else {
-                    throw OffstageError("display_changed", "虚拟屏已变化。")
+                    throw OffstageError("display_changed", "The virtual display changed.", "虚拟屏已变化。")
                 }
                 return try Capture.encode(image, as: .jpeg)
             }
@@ -155,14 +161,14 @@ final class Workbench {
             defer { capturing = nil }
             return WebResponse(type: "image/jpeg", body: try await task.value)
         } catch {
-            return .text("503 Service Unavailable", error.localizedDescription)
+            return .text("503 Service Unavailable", uiMessage(error))
         }
     }
 
     private func media(_ path: String) -> WebResponse {
         let parts = path.split(separator: "/")
         guard parts.count == 3, parts[0] == "media", let id = UUID(uuidString: String(parts[2])) else {
-            return .text("404 Not Found", "找不到该页面。")
+            return .text("404 Not Found", ui("Page not found.", "找不到该页面。"))
         }
         let (videos, steps) = inventory()
         if parts[1] == "video", let video = videos.first(where: { $0.id == id && $0.state == .saved }) {
@@ -172,7 +178,7 @@ final class Workbench {
            let marker = (steps + videos.flatMap(\.steps)).first(where: { Self.imageID($0) == id.uuidString }) {
             return WebResponse(type: "image/png", file: URL(filePath: marker.imagePath))
         }
-        return .text("404 Not Found", "媒体文件不可用。")
+        return .text("404 Not Found", ui("Media file unavailable.", "媒体文件不可用。"))
     }
 
     nonisolated private static func imageID(_ step: Step) -> String {

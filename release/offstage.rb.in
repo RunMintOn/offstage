@@ -13,5 +13,9 @@ cask "offstage" do
   app "offstage.app"
   binary "#{appdir}/offstage.app/Contents/MacOS/offstage"
 
-  caveats "Open offstage.app and grant Accessibility and Screen Recording access. Quit offstage before upgrading or uninstalling."
+  caveats <<~EOS
+    Install the offstage Skill from #{homepage}/tree/main/skills/offstage.
+    Open offstage.app and grant Accessibility and Screen Recording access.
+    Quit offstage before upgrading or uninstalling.
+  EOS
 end

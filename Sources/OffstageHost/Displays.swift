@@ -45,7 +45,7 @@ final class Displays {
         let frames = Self.activeFrames()
         let corner = preferredCorner
         guard let display = OffstageVirtualDisplay(name: "offstage") else {
-            throw OffstageError("display_unavailable", "macOS 未能建立 offstage 虚拟显示器。")
+            throw OffstageError("display_unavailable", "macOS could not create the offstage virtual display.", "macOS 未能建立 offstage 虚拟显示器。")
         }
         owned = display
         let id = display.displayID
@@ -57,14 +57,14 @@ final class Displays {
             if let origin = corner.origin(for: frame.size, beside: frames), frame.origin != origin {
                 var config: CGDisplayConfigRef?
                 guard CGBeginDisplayConfiguration(&config) == .success, let config else {
-                    throw OffstageError("display_origin", "无法开始设置虚拟屏位置。")
+                    throw OffstageError("display_origin", "Could not begin positioning the virtual display.", "无法开始设置虚拟屏位置。")
                 }
                 guard CGConfigureDisplayOrigin(config, id, Int32(origin.x), Int32(origin.y)) == .success else {
                     CGCancelDisplayConfiguration(config)
-                    throw OffstageError("display_origin", "无法设置虚拟屏位置。")
+                    throw OffstageError("display_origin", "Could not set the virtual display position.", "无法设置虚拟屏位置。")
                 }
                 guard CGCompleteDisplayConfiguration(config, .forSession) == .success else {
-                    throw OffstageError("display_origin", "系统未接受虚拟屏位置。")
+                    throw OffstageError("display_origin", "macOS rejected the virtual display position.", "系统未接受虚拟屏位置。")
                 }
             }
             try assertExtended(id, before: before)
@@ -77,18 +77,18 @@ final class Displays {
 
     func checkCooldown() throws {
         if creating || (lastAttempt.map { Date().timeIntervalSince($0) < 5 } ?? false) {
-            throw OffstageError("display_busy", "虚拟屏正在建立，或距离上次建屏还不到 5 秒。")
+            throw OffstageError("display_busy", "The virtual display is starting or was created less than five seconds ago.", "虚拟屏正在建立，或距离上次建屏还不到 5 秒。")
         }
     }
 
     func disable() throws {
-        guard !creating else { throw OffstageError("display_busy", "虚拟屏正在建立。") }
+        guard !creating else { throw OffstageError("display_busy", "The virtual display is starting.", "虚拟屏正在建立。") }
         owned = nil
     }
 
     private func assertExtended(_ id: CGDirectDisplayID, before: [CGDirectDisplayID: Topology]) throws {
         guard onlineInfo != nil, Self.topology().filter({ $0.key != id }) == before else {
-            throw OffstageError("display_topology", "虚拟屏未能以扩展模式加入，或物理屏布局发生变化。")
+            throw OffstageError("display_topology", "The virtual display could not join in extended mode, or the physical display layout changed.", "虚拟屏未能以扩展模式加入，或物理屏布局发生变化。")
         }
     }
 

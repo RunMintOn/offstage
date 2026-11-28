@@ -17,8 +17,7 @@ asset="offstage-${version}-arm64.zip"
 if [[ "$local_build" == 1 ]]; then
   asset="offstage-${version}-arm64-local.zip"
   identity=-
-  url="file://#{__dir__}/$asset"
-  homepage="https://example.com/offstage"
+  homepage="https://github.com/RunMintOn/offstage"
 else
   identity="${OFFSTAGE_SIGN_IDENTITY:?请设置 Developer ID Application 证书名称}"
   [[ "$identity" == "Developer ID Application: "* ]] || { echo '发版需要 Developer ID Application 证书。' >&2; exit 2; }
@@ -31,6 +30,9 @@ fi
 mkdir -p .build/releases
 out=$(mktemp -d "$PWD/.build/releases/v${version}.XXXXXX")
 printf '构建目录 %s\n' "$out" >&2
+if [[ "$local_build" == 1 ]]; then
+  url=$(/usr/bin/ruby -ruri -e 'puts "file://#{URI::DEFAULT_PARSER.escape(ARGV[0], /[^A-Za-z0-9\/._~-]/)}"' "$out/$asset")
+fi
 app="$out/payload/offstage.app"
 OFFSTAGE_BUILD_CONFIGURATION=release OFFSTAGE_APP_PATH="$app" \
   OFFSTAGE_SIGN_IDENTITY="$identity" OFFSTAGE_DISTRIBUTION="$((1 - local_build))" bash scripts/build-app.sh >&2

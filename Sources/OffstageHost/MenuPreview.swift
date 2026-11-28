@@ -60,6 +60,11 @@ final class MenuPreview: NSResponder, NSWindowDelegate {
         if isFloating { placeFloating(at: floating.frame.origin) }
     }
 
+    func updateLanguage() {
+        hover.updateLanguage()
+        floating.updateLanguage()
+    }
+
     func windowDidMove(_ notification: Notification) {
         defaults.set(NSStringFromPoint(floating.frame.origin), forKey: originKey)
     }
@@ -75,7 +80,7 @@ final class MenuPreview: NSResponder, NSWindowDelegate {
     }
 
     private func show(_ panel: PreviewPanel) {
-        panel.showMessage("正在读取虚拟屏…")
+        panel.showMessage(ui("Loading the virtual display…", "正在读取虚拟屏…"))
         panel.orderFrontRegardless()
         refresh?.cancel()
         refresh = Task { [weak self] in
@@ -89,13 +94,13 @@ final class MenuPreview: NSResponder, NSWindowDelegate {
                     } catch {
                         guard !Task.isCancelled else { return }
                         panel.showMessage(Permissions.current.screenRecording
-                                          ? "现在无法读取虚拟屏。" : "请先开启屏幕录制权限。")
+                                          ? ui("Could not read the virtual display.", "现在无法读取虚拟屏。") : ui("Grant Screen Recording access first.", "请先开启屏幕录制权限。"))
                     }
                 } else if panel === hover {
                     hideHover()
                     return
                 } else {
-                    panel.showMessage("虚拟屏未启用")
+                    panel.showMessage(ui("The virtual display is off", "虚拟屏未启用"))
                 }
                 try? await Task.sleep(for: .milliseconds(650))
             }
@@ -152,7 +157,7 @@ private final class PreviewPanel: NSPanel {
         super.init(contentRect: frame,
                    styleMask: floating ? [.titled, .closable, .nonactivatingPanel] : [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
-        title = "offstage 悬浮预览"
+        updateLanguage()
         isReleasedWhenClosed = false
         level = floating ? .floating : .statusBar
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
@@ -166,7 +171,6 @@ private final class PreviewPanel: NSPanel {
         image.frame = content.bounds
         image.autoresizingMask = [.width, .height]
         image.imageScaling = .scaleProportionallyUpOrDown
-        image.setAccessibilityLabel("虚拟屏实时画面")
         content.addSubview(image)
         message.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(message)
@@ -174,6 +178,11 @@ private final class PreviewPanel: NSPanel {
             message.centerXAnchor.constraint(equalTo: content.centerXAnchor),
             message.centerYAnchor.constraint(equalTo: content.centerYAnchor),
         ])
+    }
+
+    func updateLanguage() {
+        title = ui("offstage Floating Preview", "offstage 悬浮预览")
+        image.setAccessibilityLabel(ui("Live virtual display preview", "虚拟屏实时画面"))
     }
 
     func showMessage(_ text: String) {

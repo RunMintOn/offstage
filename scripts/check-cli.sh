@@ -22,7 +22,9 @@ if "$bin/offstage" screenshot -o "$OFFSTAGE_RUNTIME_DIR/frame.png" >"$OFFSTAGE_R
   echo 'screenshot succeeded without an active virtual display' >&2
   exit 1
 fi
-jq -e '.ok == false and .error.code == "display_inactive"' "$OFFSTAGE_RUNTIME_DIR/error.json" >/dev/null
+jq -e '.ok == false and .error == {
+  code: "display_inactive", message: "Enable the offstage virtual display first."
+}' "$OFFSTAGE_RUNTIME_DIR/error.json" >/dev/null
 [[ ! -e "$OFFSTAGE_RUNTIME_DIR/frame.png" ]]
 
 if "$bin/offstage" permissions >"$OFFSTAGE_RUNTIME_DIR/permissions.json"; then

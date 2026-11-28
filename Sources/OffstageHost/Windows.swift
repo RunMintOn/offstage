@@ -59,15 +59,15 @@ final class Windows {
 
     func checkOperationTarget(_ id: UInt32, on display: DisplayInfo) throws -> WindowInfo {
         guard let window = list().first(where: { $0.id == id }) else {
-            throw OffstageError("window_missing", "目标窗口 \(id) 已关闭或不可见。")
+            throw OffstageError("window_missing", "Window \(id) has closed or is no longer visible.", "目标窗口 \(id) 已关闭或不可见。")
         }
         guard isManaged(window) else {
-            throw OffstageError("window_unmanaged", "请先用 offstage 将目标窗口 \(id) 搬入虚拟屏。")
+            throw OffstageError("window_unmanaged", "Use offstage to move window \(id) to the virtual display first.", "请先用 offstage 将目标窗口 \(id) 搬入虚拟屏。")
         }
         let element = try element(id: id, pid: window.pid)
         let current = try frame(of: element)
         guard display.frame.insetBy(dx: -1, dy: -1).contains(current) else {
-            throw OffstageError("window_outside_display", "目标窗口 \(id) 已离开虚拟屏。")
+            throw OffstageError("window_outside_display", "Window \(id) has left the virtual display.", "目标窗口 \(id) 已离开虚拟屏。")
         }
         let children = copy(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
         let hasSheet = children.contains { copy($0, kAXRoleAttribute) as? String == kAXSheetRole }
@@ -79,7 +79,7 @@ final class Windows {
                 || copy(dialog, kAXRoleAttribute) as? String == kAXSheetRole
         }
         guard !hasSheet, !hasModal else {
-            throw OffstageError("window_blocked", "应用有阻塞的弹窗或工作表，请由用户接手处理。")
+            throw OffstageError("window_blocked", "The app has a blocking dialog or sheet. Ask the user to take over.", "应用有阻塞的弹窗或工作表，请由用户接手处理。")
         }
         return windowInfo(window, frame: current, display: display.id, element: element)
     }
@@ -90,7 +90,7 @@ final class Windows {
               let value = copy(AXUIElementCreateApplication(pid), kAXFocusedWindowAttribute),
               CFGetTypeID(value) == AXUIElementGetTypeID(),
               let window = list().first(where: { $0.id == OffstageWindowID(value as! AXUIElement) }) else {
-            throw OffstageError("window_missing", "没有可送出的当前窗口。")
+            throw OffstageError("window_missing", "There is no focused window to send.", "没有可送出的当前窗口。")
         }
         return window
     }
@@ -100,7 +100,7 @@ final class Windows {
         let current = try frame(of: element)
         if display.frame.contains(current) {
             guard isManaged(window) else {
-                throw OffstageError("window_unmanaged", "窗口 \(window.id) 已在虚拟屏上，缺少可用于取回的原位置。")
+                throw OffstageError("window_unmanaged", "Window \(window.id) is already on the virtual display and has no saved position to return to.", "窗口 \(window.id) 已在虚拟屏上，缺少可用于取回的原位置。")
             }
             return windowInfo(window, frame: current, display: display.id, element: element)
         }
@@ -114,7 +114,7 @@ final class Windows {
             try move(element, from: current, to: target)
             let actual = try frame(of: element)
             guard display.frame.insetBy(dx: -1, dy: -1).contains(actual) else {
-                throw OffstageError("window_not_moved", "\(window.app) 的窗口 \(window.id) 未完全进入虚拟屏。")
+                throw OffstageError("window_not_moved", "Window \(window.id) in \(window.app) did not move fully onto the virtual display.", "\(window.app) 的窗口 \(window.id) 未完全进入虚拟屏。")
             }
             return windowInfo(window, frame: actual, display: display.id, element: element)
         } catch {
@@ -131,7 +131,7 @@ final class Windows {
 
     func release(_ id: UInt32, avoiding virtualID: UInt32?) throws -> WindowInfo? {
         guard let original = originals[id] else {
-            throw OffstageError("window_unmanaged", "窗口 \(id) 没有可取回的原位置。")
+            throw OffstageError("window_unmanaged", "Window \(id) has no saved position to return to.", "窗口 \(id) 没有可取回的原位置。")
         }
         try requireAccessibility()
         guard let running = NSRunningApplication(processIdentifier: original.pid), !running.isTerminated else {
@@ -142,7 +142,7 @@ final class Windows {
             if let descriptions = CGWindowListCreateDescriptionFromArray([NSNumber(value: id)] as CFArray)
                 as? [[String: Any]],
                descriptions.contains(where: { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == original.pid }) {
-                throw OffstageError("window_unavailable", "窗口 \(id) 仍打开，暂时不在应用可操作的窗口列表中。")
+                throw OffstageError("window_unavailable", "Window \(id) is still open but is currently unavailable to the app's accessibility interface.", "窗口 \(id) 仍打开，暂时不在应用可操作的窗口列表中。")
             }
             try forget(id)
             return nil
@@ -152,7 +152,7 @@ final class Windows {
         let physical = Displays.ids().filter { $0 != virtualID && CGDisplayIsActive($0) != 0 }
         let home = original.display.flatMap { physical.contains($0) ? $0 : nil }
         guard let targetID = home ?? physical.first(where: { CGDisplayIsMain($0) != 0 }) ?? physical.first else {
-            throw OffstageError("physical_display_missing", "没有可用于取回窗口的物理屏。")
+            throw OffstageError("physical_display_missing", "There is no physical display to return the window to.", "没有可用于取回窗口的物理屏。")
         }
         let available = CGDisplayBounds(targetID)
         let target: CGRect
@@ -164,7 +164,7 @@ final class Windows {
         try move(element, from: current, to: target)
         let actual = try frame(of: element)
         guard Displays.containing(actual) == targetID else {
-            throw OffstageError("window_not_restored", "窗口 \(id) 未回到物理屏。")
+            throw OffstageError("window_not_restored", "Window \(id) did not return to a physical display.", "窗口 \(id) 未回到物理屏。")
         }
         try forget(id)
         let window = WindowInfo(id: id, pid: original.pid, app: running.localizedName ?? "",
@@ -197,14 +197,14 @@ final class Windows {
 
     private func requireAccessibility() throws {
         guard AXIsProcessTrusted() else {
-            throw OffstageError("accessibility_required", "请在系统设置中授予 offstage 辅助功能权限。")
+            throw OffstageError("accessibility_required", "Grant offstage Accessibility access in System Settings.", "请在系统设置中授予 offstage 辅助功能权限。")
         }
     }
 
     private func element(id: UInt32, pid: Int32) throws -> AXUIElement {
         try requireAccessibility()
         guard let element = try findElement(id: id, pid: pid) else {
-            throw OffstageError("window_unavailable", "应用没有可搬运的窗口 \(id)。")
+            throw OffstageError("window_unavailable", "The app does not expose window \(id) for moving.", "应用没有可搬运的窗口 \(id)。")
         }
         return element
     }
@@ -216,7 +216,7 @@ final class Windows {
         let result = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
         if result == .noValue { return nil }
         guard result == .success, let windows = value as? [AXUIElement] else {
-            throw OffstageError("window_lookup", "无法读取应用 \(pid) 的窗口（\(result.rawValue)）。")
+            throw OffstageError("window_lookup", "Could not read the windows of process \(pid) (\(result.rawValue)).", "无法读取应用 \(pid) 的窗口（\(result.rawValue)）。")
         }
         return windows.first { OffstageWindowID($0) == id }
     }
@@ -245,7 +245,7 @@ final class Windows {
               let dimensions = copy(element, kAXSizeAttribute), CFGetTypeID(dimensions) == AXValueGetTypeID(),
               AXValueGetValue(point as! AXValue, .cgPoint, &position),
               AXValueGetValue(dimensions as! AXValue, .cgSize, &size) else {
-            throw OffstageError("window_frame", "应用没有提供可读的窗口位置或尺寸。")
+            throw OffstageError("window_frame", "The app did not provide a readable window position or size.", "应用没有提供可读的窗口位置或尺寸。")
         }
         return CGRect(origin: position, size: size)
     }
@@ -255,11 +255,11 @@ final class Windows {
         var size = to.size
         if from.size != size, let value = AXValueCreate(.cgSize, &size),
            AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, value) != .success {
-            throw OffstageError("window_size", "应用拒绝调整窗口尺寸。")
+            throw OffstageError("window_size", "The app refused to resize the window.", "应用拒绝调整窗口尺寸。")
         }
         if from.origin != position, let value = AXValueCreate(.cgPoint, &position),
            AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, value) != .success {
-            throw OffstageError("window_position", "应用拒绝调整窗口位置。")
+            throw OffstageError("window_position", "The app refused to move the window.", "应用拒绝调整窗口位置。")
         }
     }
 }

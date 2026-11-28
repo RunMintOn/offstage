@@ -17,7 +17,7 @@ final class Recordings {
 
     func start(on display: DisplayInfo) async throws -> RecordingInfo {
         guard current == nil else {
-            throw OffstageError("recording_active", "已有录屏正在进行或等待保存。")
+            throw OffstageError("recording_active", "A recording is already in progress or waiting to be saved.", "已有录屏正在进行或等待保存。")
         }
         let id = UUID()
         let directory = folder(id)
@@ -40,7 +40,7 @@ final class Recordings {
             return info
         } catch {
             if let driver = capture { try? await driver.stop() }
-            failed(id, error: error.localizedDescription)
+            failed(id, error: OffstageError.systemMessage(error))
             throw error
         }
     }
@@ -51,9 +51,9 @@ final class Recordings {
     }
 
     func stop() async throws -> RecordingInfo {
-        guard var info = active else { throw OffstageError("recording_inactive", "当前没有录屏。") }
+        guard var info = active else { throw OffstageError("recording_inactive", "There is no active recording.", "当前没有录屏。") }
         guard info.state == .recording, let driver = capture else {
-            throw OffstageError("recording_busy", "录屏正在准备或保存。")
+            throw OffstageError("recording_busy", "The recording is starting or being saved.", "录屏正在准备或保存。")
         }
         info.state = .finishing
         current = info
@@ -69,7 +69,7 @@ final class Recordings {
             current = nil
             return info
         } catch {
-            failed(info.id, error: error.localizedDescription)
+            failed(info.id, error: OffstageError.systemMessage(error))
             throw error
         }
     }
@@ -83,7 +83,7 @@ final class Recordings {
             if let active, active.id == info.id { return active }
             if [.starting, .recording, .finishing].contains(info.state) {
                 info.state = .interrupted
-                info.error = "上次录制结束前 offstage 已退出。"
+                info.error = "offstage closed before the previous recording finished."
             }
             return info
         }
@@ -149,7 +149,7 @@ final class Recordings {
     }
 }
 
-private let interrupted = OffstageError("recording_interrupted", "录屏在准备或保存前已中断。")
+private let interrupted = OffstageError("recording_interrupted", "The recording was interrupted before it could start or be saved.", "录屏在准备或保存前已中断。")
 
 @MainActor
 private final class RecordingCapture: NSObject, SCRecordingOutputDelegate, SCStreamDelegate {
@@ -228,7 +228,7 @@ private final class RecordingCapture: NSObject, SCRecordingOutputDelegate, SCStr
         if case .failure(let error) = result {
             startWaiter?.resume(throwing: error)
             startWaiter = nil
-            failed(error.localizedDescription)
+            failed(OffstageError.systemMessage(error))
         } else if !stopping {
             startWaiter?.resume(throwing: interrupted)
             self.startWaiter = nil

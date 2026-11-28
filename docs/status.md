@@ -17,7 +17,7 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 | App 图标网格 | `swift scripts/build-app-icon.swift` 从 1254 px 原图重排，成品 1024 画布、图案 824×824、四边留白 100。朱红图案宽高比 1.0181 → 1.0209，离图案边距离按同一系数放大，无拉伸。旧版图案 790×799 只占画布 77.1%，Linekey 与 Wick 均为 80.5%，同屏对照像素宽 169 对 176。只用一个等比系数 0.8539，图案多出的 10 px 由 824 圆角蒙版从黑方块上下平边裁掉。安装版已用原签名替换，启动后回到 `.active`、两项权限保留、虚拟屏仍在 `(-1920, -1080)`。替换时 `offstage disable` 返回空 `windows` 数组，窗口实际已回到物理屏，用 `CGWindowListCopyWindowInfo` 核对 `X >= 0` 即可确认；换完 icns 用 `killall Dock` 刷新启动台缓存。 |
 | `OFFSTAGE_TEST_FLOATING_PREVIEW=1 swift test` | 通过。AppKit 浮窗打开后保持原前台应用，关闭按钮和菜单开关走同一关闭流程，改变原生窗口位置后再打开能恢复坐标。此测试打开真实浮窗，用 AppKit 设置位置。实体鼠标拖动、切换 Space 和实时画面刷新仍待现场复核。强制取回覆盖迟到凭证与失败后重试。 |
 | `OFFSTAGE_DOGFOOD_HANDOFF=1 bash scripts/dogfood.sh --reuse-display` | 更新后的签名安装版通过。操作登记同时返回经过实际位置核对的窗口 ID、PID 和虚拟屏 ID。正常交接、恢复和弹窗阻塞通过。产物在 `/tmp/offstage-dogfood.Hp0R77`。 |
-| `bash scripts/package-release.sh --local` | 构建 Apple Silicon 本地 ZIP 和 cask。Homebrew 7 隔离安装和卸载成功，验收了 App 和 CLI 链接。Gatekeeper 拦截了从隔离安装执行的临时签名 CLI。签名与公证后仍需在干净环境验收正式包。 |
+| `bash scripts/package-release.sh --local` | 构建 Apple Silicon 本地 ZIP 和 cask。用隔离的 Homebrew 7 实际执行 `tap`、`install`、`uninstall`，核对新 shell 从 PATH 找到 CLI 且链接指向已装 App。临时签名的包用于安装验收。正式包待 Developer ID 签名和公证。 |
 | `bash scripts/check-cli.sh` | 隔离运行通过。CLI 能访问后台进程，停用时截图、开始录屏和登记窗口操作返回明确错误。 |
 | `bash scripts/check-display.sh` | macOS 15.7.9、Apple Silicon 真机通过。创建 1920×1080 扩展显示器，物理显示器配置保持原样，结束后虚拟屏移除。 |
 | `bash scripts/dogfood.sh --reuse-display` | 使用已授权的安装版真机通过。测试创建两个窗口，只搬入指定窗口，命中预期截图内容，取回后验证窗口原位置。测试窗口已清理。 |
@@ -33,6 +33,7 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 | 睡眠唤醒 | 从苹果菜单睡眠约 9 秒，再通过触控板或键盘从 Deep Idle 唤醒。宿主 PID 和显示器拓扑保持原样，虚拟屏为 1920×1080，两项权限正常。唤醒后全屏截图成功，测试窗口可搬入、截图并取回原位。产物在 `/tmp/offstage-wake.zByufq` 和 `/tmp/offstage-dogfood.v1mC9K`。 |
 | 物理屏切换 Space 时继续操作 | 签名安装版真机通过，已开启「显示器具有单独空间」，offstage 位于内建屏右侧。操作者从桌面 3 切到 4，停留约 18 秒后切回，随后在桌面 3 至 7 间快速切换。日志中 offstage 始终留在自己的 Space。预检点击后，Computer Use 连续 17 次点击同一测试窗口，每次登记操作并截图核对，计数从 1 逐次递增到 18。窗口最终按同一 ID 取回原位。产物在 `/tmp/offstage-spaces-probe/run`。 |
 | 安装版默认角点 | 用原签名替换并启动安装版。虚拟屏为 1920×1080，原点 `(-1920, -1080)`，只在左上角接触内建屏。物理屏配置和两项权限保持原样。 |
+| 中英文语言设置 | AppKit 离屏测试验证权限与外观面板即时切换并保存。无头 Chrome 验证已经打开的工作台切换语言时保留选中的录屏与回放位置。CLI 隔离测试核对兼容的 JSON 错误结构和英文提示。开发版以原签名更新后恢复 active，两项权限通过，虚拟屏为 1920×1080、原点 `(-1920, -1080)`。 |
 
 ## 安装版与更新
 

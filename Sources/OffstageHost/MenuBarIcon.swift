@@ -13,7 +13,9 @@ enum MenuBarIcon: String, CaseIterable {
         preferences.set(rawValue, forKey: Self.preferenceKey)
     }
 
-    var title: String { self == .outline ? "细线" : "实心" }
+    func title(in language: AppLanguage) -> String {
+        self == .outline ? language.text("Outline", "细线") : language.text("Solid", "实心")
+    }
 
     var image: NSImage {
         let side: CGFloat = 18
