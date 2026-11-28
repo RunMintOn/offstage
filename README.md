@@ -15,9 +15,15 @@
 
 Requires Apple Silicon and macOS 15 or later. An agent setup includes the **App, CLI, and offstage Skill**.
 
-1. **Install the App and CLI.** The public Homebrew package is pending. For now, [build locally](#build-locally). The cask installs the menu bar app and links `offstage` into Homebrew’s `bin`. With Homebrew on your PATH, `offstage` works directly from a new terminal.
+1. **Install the App and CLI.** With [Homebrew](https://brew.sh/) on your PATH, run:
+
+   ```sh
+   brew install --cask RunMintOn/offstage/offstage
+   ```
+
+   This installs `offstage.app` and puts `offstage` on your PATH. The [preview build](https://github.com/RunMintOn/offstage/releases/tag/v0.1.0) is not notarized by Apple. If macOS blocks the first launch, go to **System Settings → Privacy & Security → Open Anyway** after trying to open the app, then confirm. See [Apple’s instructions](https://support.apple.com/en-us/102445).
 2. **Install the Skill.** Copy the [skills/offstage](skills/offstage/) directory into your agent’s Skills directory so it can load `offstage/SKILL.md`. Start a new agent session.
-3. **Open the App and grant access.** Follow the macOS prompts for Accessibility and Screen Recording, then enable the virtual display. Run `offstage status` and look for `active: true`.
+3. **Open the App and grant access.** Open `offstage` from Applications before running the CLI. Follow the macOS prompts for Accessibility and Screen Recording, then enable the virtual display. Run `offstage status` and look for `active: true`. If macOS still blocks the preview, [build locally](#build-locally).
 
 For clicking and typing, the Skill can work with a Computer Use tool that can target the intended window.
 

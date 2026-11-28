@@ -4,7 +4,15 @@
 
 ## 当前状态
 
-`RunMintOn/offstage` 已有提交和 `v0.1.0` 源码预发布（无构建产物），`RunMintOn/homebrew-offstage` 尚未创建。本机只有 `Apple Development` 证书，没有 Developer ID Application，因此公开 Homebrew 安装还不可用。两份 README 目前都指向本地构建，公开 cask 验收通过后再启用 `brew install --cask RunMintOn/offstage/offstage`。
+[`v0.1.0` 预发布](https://github.com/RunMintOn/offstage/releases/tag/v0.1.0)提供 ad hoc 签名的 App ZIP。[公开 tap](https://github.com/RunMintOn/homebrew-offstage)提供 `brew install --cask RunMintOn/offstage/offstage`，首次启动指引见 [README](../README.zh-CN.md#安装)。Developer ID 和公证用于后续正式分发。
+
+## 公开预览版
+
+```sh
+OFFSTAGE_GITHUB_REPO=RunMintOn/offstage bash scripts/package-release.sh --preview
+```
+
+脚本输出 `offstage-<版本>-arm64-preview.zip`、SHA-256 文件和 `offstage.rb`，cask 指向 GitHub Release 的 HTTPS 下载地址。把 ZIP 和校验文件上传到对应版本的预发布，再将生成的 cask 提交到 tap 的 `Casks/offstage.rb`。从干净的 Homebrew prefix 运行完整安装命令，确认 App、CLI 链接和卸载。保留 Homebrew 的隔离标记，在干净的 macOS 用户环境先打开 App 并完成系统确认和授权，再用干净 shell 检查 `offstage status` 和 `active: true`。
 
 ## 本地打包
 
@@ -33,7 +41,7 @@ brew uninstall --cask offstage
 brew untap offstage-local/offstage
 ```
 
-用 `-ef` 确认 `$(brew --prefix)/bin/offstage` 链接到本次安装的 App。Homebrew 会给包加隔离标记，临时签名的本地包在启动时会被 Gatekeeper 拦截。启动、授权和 `offstage status` 用正式公证后的包验收。
+用 `-ef` 确认 `$(brew --prefix)/bin/offstage` 链接到本次安装的 App。Homebrew 会给包加隔离标记，临时签名的本地包在启动时会被 Gatekeeper 拦截。
 
 Homebrew 7 的 trust 机制影响这条流程。非官方 tap 的 cask 默认不被加载。安装时把完整名字写出来（`brew install --cask <user>/<tap>/offstage`）或带 `--tap=` 会被当成一次显式允许，安装输出里出现 `==> Trusted cask`。要长期信任用 `brew trust --tap <user>/<tap>`。
 
@@ -51,8 +59,8 @@ bash scripts/package-release.sh
 ```
 
 1. 脚本从 `Resources/Info.plist` 读取版本，构建并签名 App 和 CLI，提交公证，装订后输出 ZIP、SHA-256 文件和 `offstage.rb`。
-2. 向 `v0.1.0` 源码预发布上传 `offstage-0.1.0-arm64.zip` 及其 `.sha256` 文件。正式包通过验收后更新发布说明并取消预发布标记。
-3. 把生成的 `offstage.rb` 放入 `RunMintOn/homebrew-offstage` 的 `Casks/offstage.rb`。安装命令是 `brew install --cask RunMintOn/offstage/offstage`。验收通过后在两份 README 中启用这条命令。
+2. 用新版本发布已公证的 ZIP 及其 `.sha256` 文件，让预览版用户通过 `brew upgrade` 收到更新。
+3. 把生成的 `offstage.rb` 放入 `RunMintOn/homebrew-offstage` 的 `Casks/offstage.rb`。验收通过后更新两份 README 的首次启动步骤。
 4. 在干净的 Apple Silicon 环境运行安装命令。打开 App 并授权，确认可正常启用虚拟屏。接着从 PATH 运行 `offstage status`、搬入测试窗口并截图取回。升级前从菜单正常退出，再运行 `brew upgrade --cask offstage`。
 
 当前本机有 `Apple Development` 证书。正式包、公证和发布需要 Developer ID、钥匙串 profile 以及两个 GitHub 仓库地址。

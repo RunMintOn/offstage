@@ -11,8 +11,8 @@
 
 - [x] [Homebrew 首发包准备](issues/04-homebrew-release.md)。一个 App 包含宿主和 CLI，隔离安装验证一个 cask 装卸两者。
 - [x] 英文默认 README、简体中文版和 Agent 安装流程。App 与工作台共用语言设置，CLI 使用英文。
-- [x] GitHub `v0.1.0` 源码预发布。
-- [ ] 配置 Developer ID、公证与远端地址，生成正式包后用发布的 tap 在干净环境验收。
+- [x] GitHub `v0.1.0` 公开预览版、远端 tap 和 README 安装入口。
+- [ ] 在干净的 macOS 用户环境验收预览版首次启动、授权及 CLI，见 [开发状态](../../docs/status.md)。
 
 ## 后续试用
 

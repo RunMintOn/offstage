@@ -15,9 +15,15 @@
 
 需要 Apple Silicon 和 macOS 15 或更新版本。给 Agent 配置 offstage 时，先安装 **App 和 CLI**，再安装 **offstage Skill**。
 
-1. **安装 App 和 CLI。** 正式 Homebrew 包准备中，现可[从源码构建](#本机构建)。发布后，Homebrew 会同时安装菜单栏 App 和 `offstage` 命令。只要 Homebrew 的 `bin` 已在 PATH，就能直接运行 `offstage`。
+1. **安装 App 和 CLI。** 安装 [Homebrew](https://brew.sh/zh-cn/) 并确认 `brew` 已在 PATH 后，运行：
+
+   ```sh
+   brew install --cask RunMintOn/offstage/offstage
+   ```
+
+   这会安装 `offstage.app` 并把 `offstage` 命令加入 PATH。[预览版](https://github.com/RunMintOn/offstage/releases/tag/v0.1.0) 未经 Apple 公证。如果 macOS 拦截首次启动，尝试打开后到「系统设置 → 隐私与安全性 → 仍要打开」，按提示确认。详见 [Apple 的说明](https://support.apple.com/zh-cn/102445)。
 2. **安装 Skill。** 把 [skills/offstage](skills/offstage/) 目录放进 Agent 会加载的 Skills 目录，目录里保留 `SKILL.md`。开启新会话让 Agent 读到它。
-3. **打开 App 并授权。** 按面板提示授予辅助功能和屏幕录制权限，然后启用虚拟屏。运行 `offstage status`，确认 `active` 为 `true`。
+3. **打开 App 并授权。** 运行 CLI 前，先从「应用程序」打开 `offstage`。按提示授予辅助功能和屏幕录制权限，然后启用虚拟屏。运行 `offstage status`，确认 `active` 为 `true`。如果 macOS 仍拦截预览版，可以[从源码构建](#本机构建)。
 
 Skill 可搭配能定位目标窗口的 Computer Use 工具完成点击和输入。
 
