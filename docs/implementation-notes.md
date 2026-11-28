@@ -74,12 +74,16 @@
 - `scripts/build-app.sh` 同时把 `offstage` 复制进 `Contents/MacOS`，Homebrew cask 的 `binary` 指向它。`OFFSTAGE_BUILD_CONFIGURATION=release` 切 release 构建，`OFFSTAGE_DISTRIBUTION=1` 追加 `--options runtime --timestamp`。先签内部 CLI 再签 bundle。
 - 本机更新只用 `Apple Development` 身份。替换前必须比对 `codesign -d -r-` 的 designated requirement，一致才保住两项 TCC 授权。流程见 [status](status.md)。
 - 本机安装版的 CLI 在 `~/Applications/offstage.app/Contents/MacOS/offstage`，不走 PATH 也能直接跑。
-- App 图标源图是 `image_gen` 生成的 1254 px PNG，用 `sips -Z` 出 16/32/128/256/512 及 @2x，`iconutil -c icns` 打包成 `Resources/AppIcon.icns`，再由 `Info.plist` 的 `CFBundleIconFile` 引用、`build-app.sh` 复制到 `Contents/Resources`。源图只在 `~/.pi/agent/generated_images/` 下，属临时产物，改图标要重新生成。
+- App 图标按 Apple 的 macOS 图标网格出图：1024 画布、图案边长 824、四边留白 100、圆角 185.4。`swift scripts/build-app-icon.swift <原图> Resources/AppIcon-1024.png <iconset>` 先在原图上量出图案实心边界，只用 `824 ÷ 图案宽` 一个系数等比缩放，再用 824 圆角矩形蒙版把图案比正方高出的部分裁掉，朱红图案不参与任何非等比变换。之后 `iconutil -c icns` 打成 `Resources/AppIcon.icns`，由 `Info.plist` 的 `CFBundleIconFile` 引用、`build-app.sh` 复制到 `Contents/Resources`。母版 `Resources/AppIcon-1024.png` 入库，改图标从这里起步；`image_gen` 的 1254 px 原图只在 `~/.pi/agent/generated_images/` 下，属临时产物。
+- 现用图标的旧版是整幅 `sips -Z 1024`，图案只占画布 77.1%，并排时比 80.5% 的邻居窄 4.5%，且图案比正方高 12 px、偏低。重排后成品 824×824、四边留白 100，朱红图案宽高比从 1.0181 变到 1.0209，属重采样阈值噪声。
+- 网格数字的适用条件：1024 画布会在 App Store 上传时校验，824 图案与 185.4 圆角是 HIG 模板的几何建议，系统不做检查。并排观感只由图案占比决定，画布多大都不影响。判断方法是用 CGContext 把切片画进缓冲，扫 `alpha >= 128` 的包围盒，占比 = 图案边长 ÷ 画布边长。深色图标在浅底上看起来比同尺寸亮色小一圈，尺寸判断不能靠眼睛。
+- 替换 icns 后需要 `killall Dock` 刷新启动台与 Dock 缓存，宿主进程不受影响。
 - 预览 README 不必等 GitHub：`bun -e 'Bun.markdown.html(await Bun.file("README.md").text())'` 转 HTML，Playwright 拦截一个假域名把相对图片路径喂回去，再截图看首屏。
 
 ## Swift 与包结构
 
 - `CGRect` 的 Codable 合成需要 `import CoreGraphics`，只 `import Foundation` 不够。
+- `CGBitmapContext` 的缓冲第 0 行是图像顶部，CG 绘制坐标的原点在左下。用 `buf[y*w+x]` 量出来的行号不能直接当 CG y 使用，否则平移量的偏差等于中心差乘缩放系数（这次图标重排因此错了 16 px 两次）。两种可靠写法：按 `ah-(y+1)` 换算，或直接用 `translateBy` + `scaleBy` 让 CG 自己做映射。
 - `#selector(complete)` 与 `NSResponder.complete(_:)` 重名会编译失败，回调方法要换名。
 - SPM 资源 bundle（`offstage_OffstageHost.bundle`）不会自动进 `.app`。`scripts/build-app.sh` 用 `ditto` 复制到 `Contents/Resources`，`Workbench.asset` 用 `Bundle.module` 读取。
 - 本地控制：`$TMPDIR` 或 `OFFSTAGE_RUNTIME_DIR` 下的 `control.sock`，目录权限 0700，`host.lock` 用 `flock` 保证单实例，`host.pid` 供脚本使用。

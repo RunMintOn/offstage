@@ -14,6 +14,7 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 | --- | --- |
 | `swift test` | 通过。验证单屏四个角点、错位多屏的外侧角点、窗口交接，以及权限与外观面板的菜单栏图标选项即时通知并保存。权限与外观面板用 AppKit 离屏查看浅色和深色。 |
 | 菜单栏图标尺寸 | 用 CGContext 扫 alpha 包围盒，确认 18 pt 画布下图案为 28×26 px（细线）与 27×26 px（实心），@2x 约 13 pt，与相邻系统图标观感相当。放大比例和描边补偿见[实现要点](implementation-notes.md)。 |
+| App 图标网格 | `swift scripts/build-app-icon.swift` 从 1254 px 原图重排，成品 1024 画布、图案 824×824、四边留白 100。朱红图案宽高比 1.0181 → 1.0209，离图案边距离按同一系数放大，无拉伸。旧版图案 790×799 只占画布 77.1%，Linekey 与 Wick 均为 80.5%，同屏对照像素宽 169 对 176。只用一个等比系数 0.8539，图案多出的 10 px 由 824 圆角蒙版从黑方块上下平边裁掉。安装版已用原签名替换，启动后回到 `.active`、两项权限保留、虚拟屏仍在 `(-1920, -1080)`。替换时 `offstage disable` 返回空 `windows` 数组，窗口实际已回到物理屏，用 `CGWindowListCopyWindowInfo` 核对 `X >= 0` 即可确认；换完 icns 用 `killall Dock` 刷新启动台缓存。 |
 | `OFFSTAGE_TEST_FLOATING_PREVIEW=1 swift test` | 通过。AppKit 浮窗打开后保持原前台应用，关闭按钮和菜单开关走同一关闭流程，改变原生窗口位置后再打开能恢复坐标。此测试打开真实浮窗，用 AppKit 设置位置。实体鼠标拖动、切换 Space 和实时画面刷新仍待现场复核。强制取回覆盖迟到凭证与失败后重试。 |
 | `OFFSTAGE_DOGFOOD_HANDOFF=1 bash scripts/dogfood.sh --reuse-display` | 更新后的签名安装版通过。操作登记同时返回经过实际位置核对的窗口 ID、PID 和虚拟屏 ID。正常交接、恢复和弹窗阻塞通过。产物在 `/tmp/offstage-dogfood.Hp0R77`。 |
 | `bash scripts/package-release.sh --local` | 构建 Apple Silicon 本地 ZIP 和 cask。Homebrew 7 隔离安装和卸载成功，验收了 App 和 CLI 链接。Gatekeeper 拦截了从隔离安装执行的临时签名 CLI。签名与公证后仍需在干净环境验收正式包。 |
