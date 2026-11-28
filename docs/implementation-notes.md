@@ -62,6 +62,17 @@
 - 已授权时隐藏授权按钮、显示对勾，未授权时隐藏对勾。这样同一行只有一种操作，不会出现「已允许」这种伪按钮。
 - 想在不打扰桌面的情况下看面板实际排版，用 AppKit 离屏渲染：构造窗口后不 `orderFront`，`contentView.cacheDisplay(in:to:)` 写 PNG，分别设 `NSAppearance(aqua)` 和 `.darkAqua` 各出一张。截图背景默认透明，要先在同一个 `NSGraphicsContext` 里铺 `NSColor.windowBackgroundColor`。这种临时快照适合一次性验收，不要留在测试里。
 
+## 界面语言
+
+- 分工是固定的：CLI（`--help`、`OffstageError.message`、CLI 侧提示）用英文，App 的菜单栏、权限与外观、悬浮预览与工作台共用一份 `UserDefaults` 的 `interfaceLanguage`，取值为 `system`、`english`、`simplifiedChinese`，默认 `system`。改语言只重建文案，不重启宿主，虚拟屏与工作台会话保持。
+- `AppLanguage.tag()` 用 `Bundle.preferredLocalizations(from: ["en", "zh-Hans"], forPreferences:)` 解析系统语言，匹配不到回退 `en`。`ui(_:_:)` 每次调用都读 `UserDefaults`，所以菜单在 `menuNeedsUpdate` 里重建就会换语言，不需要缓存或通知。
+- `OffstageError.message` 始终是英文，中文放在 `simplifiedChinese`。`CodingKeys` 只声明 `code` 和 `message`，JSON 与既有 CLI 断言不变。新增错误时两个文案都要给，漏掉中文则 App 侧显示英文。
+- 非 `OffstageError` 的运行时错误没有译文，`uiMessage` 输出 `System error <domain> (<code>)`，不要拿 `localizedDescription` 冒充英文。
+- `PermissionPanel` 切换语言时整块重建 `contentView`，重建前 `rows.removeAll()`；否则授权按钮的 tag 仍指向旧行，点击会操作错误权限。重建后把第一响应者交回语言下拉框。
+- 工作台静态文案放在 `data-zh` 属性里，英文为默认文本；首次 `/api/state` 返回 `language`，切换时同时更新 `<html lang>`、`Intl.DateTimeFormat` 和动态串。重渲染保留已选录像和 `playback-status`，否则跳转提示会被下一次轮询清掉。
+- 验收：`swift test` 覆盖面板即时切换与持久化；`scripts/check-workbench.mjs` 用 `page.route` 伪造改过 `language` 的 `/api/state` 模拟 App 内切换；`scripts/check-cli.sh` 断言错误 message 为英文。
+- 未验证：macOS 系统语言实际切换后的表现（自动化只用语言选项验证），以及繁体中文与未支持语言的回退观感。
+
 ## Agent 就绪与交接
 
 - `status.active` 由 `display` 推导，`Displays.info` 在 `creating` 期间返回 nil。否则建屏一开始就能读到 active，Agent 会立刻搬窗，而角点还没应用。
@@ -112,4 +123,5 @@
 - 实体指针跨角点的行为（四角菜单选项已装机，尚未实际操作验收）、外接屏拔插，以及在系统设置界面调整虚拟屏分辨率。
 - 浮窗的真实鼠标拖动、切换物理屏 Space 后的可见性、实时画面持续刷新。AppKit 测试只覆盖开关、位置恢复和前台焦点。
 - 正式签名并公证的包在干净机器上的 Gatekeeper 放行与首次授权。
+- 公开 Homebrew 首装。本地 tap 的安装、CLI 链接和卸载已在隔离 Homebrew 7 跑通，公开 tap 尚未创建，正式包也还没做。
 - 登录项实际登录仍待真机验收。菜单栏悬停、接手编辑后恢复、CLI 交接、工作表阻塞、真实录屏和隔离崩溃恢复已通过。

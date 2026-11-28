@@ -34,6 +34,7 @@ macOS 15.7.9、Apple Silicon、Swift 6.2.4。Bundle ID `dev.offstage.mac`，安�
 | 物理屏切换 Space 时继续操作 | 签名安装版真机通过，已开启「显示器具有单独空间」，offstage 位于内建屏右侧。操作者从桌面 3 切到 4，停留约 18 秒后切回，随后在桌面 3 至 7 间快速切换。日志中 offstage 始终留在自己的 Space。预检点击后，Computer Use 连续 17 次点击同一测试窗口，每次登记操作并截图核对，计数从 1 逐次递增到 18。窗口最终按同一 ID 取回原位。产物在 `/tmp/offstage-spaces-probe/run`。 |
 | 安装版默认角点 | 用原签名替换并启动安装版。虚拟屏为 1920×1080，原点 `(-1920, -1080)`，只在左上角接触内建屏。物理屏配置和两项权限保持原样。 |
 | 中英文语言设置 | AppKit 离屏测试验证权限与外观面板即时切换并保存。无头 Chrome 验证已经打开的工作台切换语言时保留选中的录屏与回放位置。CLI 隔离测试核对兼容的 JSON 错误结构和英文提示。开发版以原签名更新后恢复 active，两项权限通过，虚拟屏为 1920×1080、原点 `(-1920, -1080)`。 |
+| 本地 Homebrew tap | 隔离 Homebrew 7 用 `brew tap <本地仓库>` 后安装 cask，CLI 链接指向 App 内二进制，`command -v offstage` 在干净 `zsh -f` 下命中，卸载后链接清除。安装时点名 `/offstage` 触发 Homebrew 7 的显式信任。临时签名包被 Gatekeeper 拦，属预期。 |
 
 ## 安装版与更新
 
@@ -61,6 +62,8 @@ diff <(codesign -d -r- "$HOME/Applications/offstage.app" 2>&1 | grep '^designate
 重新打开安装版后，用 `offstage status` 确认显示器最终位置和两项权限。建屏初期可能先读到 macOS 自动分配的位置。`offstage workbench` 返回本机网页地址。构建和 CLI 用法见 [README](../README.md)。
 
 ## 接下来
+
+- **公开 Homebrew 安装。** 本地 tap 已在隔离 Homebrew 7 验证安装、CLI 链接和卸载，公开 tap `RunMintOn/homebrew-offstage` 尚未创建。缺 Developer ID Application 证书和 `notarytool` profile，正式包与公证后再在干净机器验收。[发布指南](release.md)记录 trust、隔离 prefix 和打包命令。两份 README 当前只写本地构建，公开 cask 验收后再换成 `brew install` 命令。
 
 - **悬浮预览的现场复核。** 拖动、切换物理屏 Space 和持续刷新只经 AppKit 测试，实体鼠标操作待试用。
 - **光标误入虚拟屏。** 安装版已加入[菜单栏的四角位置选项](pointer-layout.md)，默认左上角，下次启用时生效。菜单切换和实体指针的跨角行为待日常试用。

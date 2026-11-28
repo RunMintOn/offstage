@@ -2,6 +2,10 @@
 
 首发面向 Apple Silicon，App 声明最低版本为 macOS 15。当前已验证 macOS 15.7.9。ZIP 内只有一个 `offstage.app`，内附 `Contents/MacOS/offstage`。Homebrew cask 将 App 放到 `/Applications`，在 Homebrew 的 `bin` 创建 CLI 链接。
 
+## 当前状态
+
+`RunMintOn/offstage` 已有提交和 `v0.1.0` 源码预发布（无构建产物），`RunMintOn/homebrew-offstage` 尚未创建。本机只有 `Apple Development` 证书，没有 Developer ID Application，因此公开 Homebrew 安装还不可用。两份 README 目前都指向本地构建，公开 cask 验收通过后再启用 `brew install --cask RunMintOn/offstage/offstage`。
+
 ## 本地打包
 
 ```sh
@@ -30,6 +34,10 @@ brew untap offstage-local/offstage
 ```
 
 用 `-ef` 确认 `$(brew --prefix)/bin/offstage` 链接到本次安装的 App。Homebrew 会给包加隔离标记，临时签名的本地包在启动时会被 Gatekeeper 拦截。启动、授权和 `offstage status` 用正式公证后的包验收。
+
+Homebrew 7 的 trust 机制影响这条流程。非官方 tap 的 cask 默认不被加载。安装时把完整名字写出来（`brew install --cask <user>/<tap>/offstage`）或带 `--tap=` 会被当成一次显式允许，安装输出里出现 `==> Trusted cask`。要长期信任用 `brew trust --tap <user>/<tap>`。
+
+用隔离 prefix 验收时，把 `$(brew --repository)` 克隆一份再执行其中的 `bin/brew`，并把 `Library/Homebrew/vendor/portable-ruby` 软链回真实路径，否则新 prefix 找不到 Ruby。`brew ruby` 下取不到调用方环境变量，参数只能走 `--` 之后的 `ARGV`。Homebrew 拒绝以系统临时目录为前缀，隔离 prefix 放在仓库 `.build/` 下。
 
 ## 正式打包与发布
 
